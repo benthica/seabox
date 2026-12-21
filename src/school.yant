@@ -1,0 +1,101 @@
+mod school
+
+pub enum SwimmerRole {
+    Scout,
+    Healer,
+    Guardian,
+}
+
+pub struct SchoolReport {
+    scout_score_bps: i64,
+    healer_needed: bool,
+    guardian_blocked: bool,
+    consensus: str,
+}
+
+pub fn role_name(r: SwimmerRole) -> str {
+    match r {
+        SwimmerRole.Scout => {
+            return "SCOUT"
+        }
+        SwimmerRole.Healer => {
+            return "HEALER"
+        }
+        SwimmerRole.Guardian => {
+            return "GUARDIAN"
+        }
+    }
+}
+
+pub fn coordinate_school(score_bps: i64, infected: bool, confidence_bps: i64) -> SchoolReport {
+    if infected {
+        return SchoolReport {
+            scout_score_bps: score_bps,
+            healer_needed: false,
+            guardian_blocked: true,
+            consensus: "GUARDIAN_QUARANTINE",
+        }
+    }
+    if score_bps >= 7500 || confidence_bps < 8000 {
+        return SchoolReport {
+            scout_score_bps: score_bps,
+            healer_needed: true,
+            guardian_blocked: false,
+            consensus: "HEALER_ESCALATE",
+        }
+    }
+    if score_bps >= 5500 {
+        return SchoolReport {
+            scout_score_bps: score_bps,
+            healer_needed: false,
+            guardian_blocked: false,
+            consensus: "SCOUT_THROTTLE",
+        }
+    }
+    return SchoolReport {
+        scout_score_bps: score_bps,
+        healer_needed: false,
+        guardian_blocked: false,
+        consensus: "SCHOOL_HEALTHY",
+    }
+}
+
+fn test_school_healthy() {
+    assert_str_eq(role_name(SwimmerRole.Scout), "SCOUT")
+    assert_str_eq(role_name(SwimmerRole.Healer), "HEALER")
+    assert_str_eq(role_name(SwimmerRole.Guardian), "GUARDIAN")
+
+    let r = coordinate_school(2000, false, 9500)
+    assert_eq(r.scout_score_bps, 2000)
+    assert(!r.healer_needed)
+    assert(!r.guardian_blocked)
+    assert_str_eq(r.consensus, "SCHOOL_HEALTHY")
+}
+
+fn test_school_guardian_blocks_intruder() {
+    let r = coordinate_school(1000, true, 9900)
+    assert_eq(r.scout_score_bps, 1000)
+    assert(!r.healer_needed)
+    assert(r.guardian_blocked)
+    assert_str_eq(r.consensus, "GUARDIAN_QUARANTINE")
+}
+
+fn test_school_healer_escalates() {
+    let high_score = coordinate_school(7500, false, 9500)
+    assert(high_score.healer_needed)
+    assert(!high_score.guardian_blocked)
+    assert_str_eq(high_score.consensus, "HEALER_ESCALATE")
+
+    let low_conf = coordinate_school(3000, false, 7999)
+    assert(low_conf.healer_needed)
+    assert(!low_conf.guardian_blocked)
+    assert_str_eq(low_conf.consensus, "HEALER_ESCALATE")
+}
+
+fn test_school_throttle() {
+    let r = coordinate_school(5500, false, 8000)
+    assert_eq(r.scout_score_bps, 5500)
+    assert(!r.healer_needed)
+    assert(!r.guardian_blocked)
+    assert_str_eq(r.consensus, "SCOUT_THROTTLE")
+}

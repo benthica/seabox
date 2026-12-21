@@ -1,0 +1,109 @@
+mod aquarium
+
+pub fn aq_cat3(a: str, b: str, c: str) -> str {
+    return str_concat(a, str_concat(b, c))
+}
+
+pub fn aq_cat4(a: str, b: str, c: str, d: str) -> str {
+    return str_concat(str_concat(a, b), str_concat(c, d))
+}
+
+pub fn aq_clamp_pct(v: i64) -> i64 {
+    if v < 0 {
+        return 0
+    }
+    if v > 100 {
+        return 100
+    }
+    return v
+}
+
+pub fn aq_mood_color(mood: str) -> str {
+    if str_eq(mood, "CALM") {
+        return "#2DD4BF"
+    }
+    if str_eq(mood, "ALERT") {
+        return "#F59E0B"
+    }
+    if str_eq(mood, "STRESSED") {
+        return "#F43F5E"
+    }
+    if str_eq(mood, "EXHAUSTED") {
+        return "#94A3B8"
+    }
+    if str_eq(mood, "DREAMING") {
+        return "#A78BFA"
+    }
+    return "#38BDF8"
+}
+
+pub fn aq_render_bar(label: str, pct: i64, y: i64, fill: str) -> str {
+    let safe_pct: i64 = aq_clamp_pct(pct)
+    let bar_w: i64 = safe_pct * 2
+    let y_str: str = i64_to_str(y)
+    let y_txt: str = i64_to_str(y + 13)
+    let w_str: str = i64_to_str(bar_w)
+    let pct_str: str = i64_to_str(safe_pct)
+    let p1: str = aq_cat4("<text x=\"36\" y=\"", y_txt, "\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">", label)
+    let p2: str = aq_cat4("</text><rect x=\"128\" y=\"", y_str, "\" width=\"200\" height=\"16\" rx=\"4\" fill=\"#16324A\"/>", "<rect x=\"128\" y=\"")
+    let p3: str = aq_cat4(y_str, "\" width=\"", w_str, "\" height=\"16\" rx=\"4\" fill=\"")
+    let p4: str = aq_cat4(fill, "\"/><text x=\"340\" y=\"", y_txt, "\" fill=\"#E2E8F0\" font-size=\"13\" font-family=\"monospace\">")
+    let p5: str = aq_cat3(pct_str, "%</text>", "")
+    return aq_cat4(p1, p2, aq_cat3(p3, p4, p5), "")
+}
+
+pub fn render_status_json(gen: i64, mood: str, energy: i64, stress: i64, health: i64, antibodies: i64, fitness_bps: i64, seal: str) -> str {
+    let s1: str = aq_cat4("{\"generation\":", i64_to_str(gen), ",\"mood\":\"", mood)
+    let s2: str = aq_cat4("\",\"energy\":", i64_to_str(energy), ",\"stress\":", i64_to_str(stress))
+    let s3: str = aq_cat4(",\"health\":", i64_to_str(health), ",\"antibodies\":", i64_to_str(antibodies))
+    let s4: str = aq_cat4(",\"fitness_bps\":", i64_to_str(fitness_bps), ",\"seal\":\"", seal)
+    return aq_cat4(s1, s2, s3, str_concat(s4, "\"}"))
+}
+
+pub fn render_dashboard_html(gen: i64, mood: str, energy: i64, stress: i64, health: i64, antibodies: i64, fitness_bps: i64, seal: str) -> str {
+    let badge_color: str = aq_mood_color(mood)
+    let gen_str: str = i64_to_str(gen)
+    let ab_str: str = i64_to_str(antibodies)
+    let fit_str: str = i64_to_str(fitness_bps)
+    let head: str = str_concat("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">", "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
+    let style: str = str_concat("<title>Seabox v0.4 — Live Aquarium</title><style>", "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F2233;color:#E2E8F0;font-family:monospace;}")
+    let body_open: str = str_concat(".card{padding:16px;border-radius:14px;background:#0B1A28;box-shadow:0 18px 48px rgba(0,0,0,0.45);}</style></head><body><div class=\"card\">", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 440\" width=\"760\" height=\"440\" role=\"img\" aria-label=\"Seabox v0.4 Live Aquarium\">")
+    let bg: str = str_concat("<rect width=\"760\" height=\"440\" rx=\"12\" fill=\"#0F2233\" stroke=\"#1E3A54\" stroke-width=\"2\"/>", "<text x=\"36\" y=\"48\" fill=\"#F8FAFC\" font-size=\"22\" font-weight=\"bold\" font-family=\"monospace\">Seabox v0.4 — Live Aquarium</text>")
+    let gen_and_mood: str = aq_cat4(aq_cat3("<text x=\"36\" y=\"78\" fill=\"#7DD3FC\" font-size=\"14\" font-family=\"monospace\">GEN ", gen_str, "</text>"), aq_cat3("<rect x=\"576\" y=\"26\" width=\"148\" height=\"30\" rx=\"15\" fill=\"", badge_color, "\"/>"), aq_cat3("<text x=\"650\" y=\"46\" text-anchor=\"middle\" fill=\"#0F2233\" font-size=\"13\" font-weight=\"bold\" font-family=\"monospace\">", mood, "</text>"), "")
+    let bars: str = aq_cat3(aq_render_bar("Energy", energy, 108, "#2DD4BF"), aq_render_bar("Stress", stress, 140, "#F59E0B"), aq_render_bar("Health", health, 172, "#38BDF8"))
+    let stats: str = aq_cat4("<rect x=\"420\" y=\"104\" width=\"304\" height=\"92\" rx=\"8\" fill=\"#122A3E\" stroke=\"#1E3A54\"/>", aq_cat3("<text x=\"440\" y=\"136\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Antibodies: <tspan fill=\"#F8FAFC\">", ab_str, "</tspan></text>"), aq_cat3("<text x=\"440\" y=\"168\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Fitness: <tspan fill=\"#2DD4BF\">", fit_str, " bps</tspan></text>"), "")
+    let tank_and_waves: str = aq_cat4("<rect x=\"36\" y=\"222\" width=\"688\" height=\"138\" rx=\"8\" fill=\"#091724\" stroke=\"#1E3A54\"/>", "<text x=\"52\" y=\"246\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">ABYSSAL PIXEL-WAVE &amp; ECG PULSE</text>", "<polyline fill=\"none\" stroke=\"#1D4ED8\" stroke-width=\"3\" points=\"44,284 72,284 72,272 108,272 108,284 144,284 144,272 180,272 180,284 216,284 216,272 252,272 252,284 288,284 288,272 324,272 324,284 360,284 360,272 396,272 396,284 432,284 432,272 468,272 468,284 504,284 504,272 540,272 540,284 576,284 576,272 612,272 612,284 648,284 648,272 684,272 684,284 716,284\"/>", "<polyline fill=\"none\" stroke=\"#2DD4BF\" stroke-width=\"2.5\" points=\"44,326 140,326 164,326 176,302 190,346 206,286 222,338 236,326 360,326 384,326 396,304 410,344 426,290 442,336 456,326 580,326 604,326 616,304 630,344 646,290 662,336 676,326 716,326\"/>")
+    let footer: str = aq_cat4("<text x=\"36\" y=\"392\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">BLAKE2b-256 GENOME SEAL</text>", aq_cat3("<text x=\"36\" y=\"414\" fill=\"#CBD5E1\" font-size=\"12\" font-family=\"monospace\">", seal, "</text>"), "</svg></div></body></html>", "")
+    let part_a: str = aq_cat4(head, style, body_open, bg)
+    let part_b: str = aq_cat4(gen_and_mood, bars, stats, tank_and_waves)
+    return aq_cat3(part_a, part_b, footer)
+}
+
+pub fn test_render_status_json_fields() {
+    let out: str = render_status_json(4, "CALM", 88, 12, 95, 5, 7420, "seal-abc123")
+    assert(str_contains(out, "\"generation\":4"))
+    assert(str_contains(out, "\"mood\":\"CALM\""))
+    assert(str_contains(out, "\"energy\":88"))
+    assert(str_contains(out, "\"stress\":12"))
+    assert(str_contains(out, "\"health\":95"))
+    assert(str_contains(out, "\"antibodies\":5"))
+    assert(str_contains(out, "\"fitness_bps\":7420"))
+    assert(str_contains(out, "\"seal\":\"seal-abc123\""))
+}
+
+pub fn test_render_dashboard_html_contains_svg_and_vitals() {
+    let html: str = render_dashboard_html(7, "ALERT", 76, 38, 82, 4, 8150, "blake2b-deadbeef")
+    assert(str_contains(html, "<!DOCTYPE html>"))
+    assert(str_contains(html, "#0F2233"))
+    assert(str_contains(html, "<svg"))
+    assert(str_contains(html, "Seabox v0.4 — Live Aquarium"))
+    assert(str_contains(html, "GEN 7"))
+    assert(str_contains(html, "ALERT"))
+    assert(str_contains(html, "76%"))
+    assert(str_contains(html, "38%"))
+    assert(str_contains(html, "82%"))
+    assert(str_contains(html, "Antibodies:"))
+    assert(str_contains(html, "8150 bps"))
+    assert(str_contains(html, "blake2b-deadbeef"))
+    assert(str_contains(html, "<polyline"))
+}
