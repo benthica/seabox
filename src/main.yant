@@ -1,19 +1,49 @@
 mod main
 
 import brain
+import life
+import immune
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
     let s: str = trust(raw)
-    if str_contains(s, ";") || str_contains(s, "|") || str_contains(s, "$(") {
-        return "REDACTED: unsafe characters in AI advice"
-    }
-    return s
+    return sanitize_text(s)
 }
 
-// Swim through a single declared channel, score it with the pure ML brain,
-// handle low-risk actions autonomously, and escalate uncertain or critical events.
-pub fn swim_channel(
+pub fn load_genome() -> SwimmerGenome
+    uses [IO, FS.Read("./memory/*")]
+{
+    match fs_read("./memory/genome.json") {
+        Ok(raw) => {
+            let g: SwimmerGenome = genome_from_json(raw)
+            print(str_concat("woke gen=", str_concat(i64_to_str(g.generation), str_concat(" antibodies=", i64_to_str(g.antibodies)))))
+            return g
+        }
+        Err(_) => {
+            print("born gen=0")
+            return default_genome()
+        }
+    }
+}
+
+// Separate persistence function (no AI.Infer here -> satisfies E247 Capability Ratchet)
+pub fn persist_genome(g: SwimmerGenome) -> unit
+    uses [IO, FS.Write("./memory/*")]
+{
+    let raw: str = genome_to_json(g)
+    let seal: str = genome_seal(g)
+    match fs_write("./memory/genome.json", raw) {
+        Ok(_) => {
+            print(str_concat("memory saved gen=", str_concat(i64_to_str(g.generation), str_concat(" seal=", seal))))
+        }
+        Err(e) => {
+            print(str_concat("memory save error: ", e))
+        }
+    }
+}
+
+pub fn swim_channel_g(
+    g: SwimmerGenome,
     channel: str,
     m: ChannelMetric,
     step: i64,
@@ -27,9 +57,9 @@ pub fn swim_channel(
     }
 
     let ts: i64 = clock_now_ms()
-    let score: f64 = anomaly_score(m)
+    let score: f64 = anomaly_score_g(g, m)
     let seal: str = seal_observation(channel, score)
-    let decision: uncertain[SwimmerAction] = decide(m)
+    let decision: uncertain[SwimmerAction] = decide_g(g, m)
 
     print(str_concat("swim[", str_concat(channel, str_concat("] ts=", str_concat(i64_to_str(ts), str_concat(" score=", f64_to_str(score)))))))
     print(str_concat("  seal: ", seal))
@@ -43,7 +73,6 @@ pub fn swim_channel(
             if str_eq(label, "THROTTLE") {
                 return "AUTONOMOUS: applied rate-limit throttle"
             }
-            // High-impact ESCALATE: consult local AI and gate via Human.Approve (E247 ratchet)
             match ai_infer("local", str_concat("diagnose critical channel: ", channel)) {
                 Ok(raw_advice) => {
                     let advice: str = sanitize_advice(raw_advice)
@@ -58,7 +87,6 @@ pub fn swim_channel(
             }
         }
         None => {
-            // Borderline confidence (< 0.80): Swimmer does not guess — asks local AI + logs
             match ai_infer("local", str_concat("inspect borderline channel: ", channel)) {
                 Ok(raw_note) => {
                     let note: str = sanitize_advice(raw_note)
@@ -72,61 +100,118 @@ pub fn swim_channel(
     }
 }
 
-// Scoped FS.Read channel: Swimmer may ONLY read files matching `./channels/*`.
-// Any path outside `./channels/*` is rejected statically (E221_CAPABILITY_SCOPE_EXCEEDED).
-pub fn swim_local_channels() -> unit
-    uses [IO, Clock, FS.Read("./channels/*"), AI.Infer("local"), Human.Approve]
+pub fn patrol_raw(
+    g: SwimmerGenome,
+    channel_name: str,
+    raw: str,
+    step: i64,
+) -> SwimmerGenome
+    uses [IO, Clock, AI.Infer("local"), Human.Approve]
 {
-    match fs_read("./channels/api_metrics.json") {
-        Ok(raw) => {
-            let m: ChannelMetric = parse_metric_json(raw)
-            print(str_concat("  result: ", swim_channel("fs:metrics.api", m, 0, 50)))
+    let v: Verdict = scan_payload(raw)
+    if v.infected {
+        print(str_concat("IMMUNE: quarantined ", str_concat(channel_name, str_concat(" reason=", v.reason))))
+        if is_known_antibody(v.signature, g.last_antibody) {
+            print("IMMUNE: known antibody — instant block")
         }
-        Err(e) => { print(str_concat("  fs_read error (api_metrics): ", e)) }
+        return record_antibody(g, v.signature)
     }
+    let m: ChannelMetric = parse_metric_json(raw)
+    print(str_concat("  result: ", swim_channel_g(g, channel_name, m, step, 50)))
+    return learn(g, m, parse_incident(raw), 1500)
+}
 
-    match fs_read("./channels/auth_gateway.json") {
-        Ok(raw) => {
-            let m: ChannelMetric = parse_metric_json(raw)
-            print(str_concat("  result: ", swim_channel("fs:auth.gateway", m, 1, 50)))
+pub fn patrol_channel_res(
+    g: SwimmerGenome,
+    channel_name: str,
+    res_raw: res[str, str],
+    step: i64,
+) -> SwimmerGenome
+    uses [IO, Clock, AI.Infer("local"), Human.Approve]
+{
+    match res_raw {
+        Ok(raw) => { return patrol_raw(g, channel_name, raw, step) }
+        Err(e) => {
+            print(str_concat("  fs_read error: ", e))
+            return g
         }
-        Err(e) => { print(str_concat("  fs_read error (auth_gateway): ", e)) }
-    }
-
-    match fs_read("./channels/storage_node.json") {
-        Ok(raw) => {
-            let m: ChannelMetric = parse_metric_json(raw)
-            print(str_concat("  result: ", swim_channel("fs:storage.node", m, 2, 50)))
-        }
-        Err(e) => { print(str_concat("  fs_read error (storage_node): ", e)) }
     }
 }
 
-// Scoped Net.Https channel: Swimmer may ONLY fetch from `raw.githubusercontent.com`.
-// Any other host is rejected statically (E221_CAPABILITY_SCOPE_EXCEEDED).
-pub fn swim_https_channel() -> unit
+pub fn storage_anomaly_pct(g: SwimmerGenome) -> i64
+    uses [FS.Read("./channels/*")]
+{
+    match fs_read("./channels/storage_node.json") {
+        Ok(raw) => {
+            let v: Verdict = scan_payload(raw)
+            if v.infected {
+                return 80
+            }
+            let m: ChannelMetric = parse_metric_json(raw)
+            return clamp_pct(f64_to_i64(anomaly_score_g(g, m) * 100.0))
+        }
+        Err(_) => { return 0 }
+    }
+}
+
+pub fn swim_https_channel(g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
     match http_get("https://raw.githubusercontent.com/yantna/seabox/main/channels/api_metrics.json") {
         Ok(body) => {
+            let v: Verdict = scan_payload(body)
+            if v.infected {
+                print(str_concat("IMMUNE: quarantined https payload reason=", v.reason))
+                return record_antibody(g, v.signature)
+            }
             if str_contains(body, "cpu_pct") {
                 let m: ChannelMetric = parse_metric_json(body)
-                print(str_concat("  result: ", swim_channel("https:raw.githubusercontent.com", m, 3, 50)))
-            } else {
-                print("  https[raw.githubusercontent.com]: remote channel not yet published (skipped)")
+                print(str_concat("  result: ", swim_channel_g(g, "https:raw.githubusercontent.com", m, 4, 50)))
+                return learn(g, m, parse_incident(body), 1500)
             }
+            print("  https[raw.githubusercontent.com]: remote channel not yet published (skipped)")
+            return g
         }
         Err(e) => {
             print(str_concat("  https[raw.githubusercontent.com] offline/unreachable: ", e))
+            return g
         }
     }
 }
 
-fn main() -> i64
+pub fn live(start_g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, FS.Read("./channels/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
-    print("=== Seabox Swimmer Patrol (FS.Read + Net.Https) ===")
-    swim_local_channels()
-    swim_https_channel()
+    let mut g: SwimmerGenome = start_g
+    let mut v: Vitals = born()
+    let mut t: i64 = 0
+    while t < 3 {
+        g = patrol_channel_res(g, "fs:metrics.api", fs_read("./channels/api_metrics.json"), t)
+        g = patrol_channel_res(g, "fs:auth.gateway", fs_read("./channels/auth_gateway.json"), t)
+        g = patrol_channel_res(g, "fs:storage.node", fs_read("./channels/storage_node.json"), t)
+        g = patrol_channel_res(g, "fs:intruder.probe", fs_read("./channels/intruder_probe.json"), t)
+
+        let apct: i64 = storage_anomaly_pct(g)
+        v = tick(v, apct)
+        let interval: i64 = heartbeat_interval_ms(v)
+        print(str_concat("heartbeat tick=", str_concat(i64_to_str(t), str_concat(" mood=", str_concat(mood(v), str_concat(" energy=", str_concat(i64_to_str(v.energy), str_concat(" stress=", str_concat(i64_to_str(v.stress), str_concat(" health=", str_concat(i64_to_str(v.health), str_concat(" next_ms=", i64_to_str(interval)))))))))))))
+        if should_rest(v) {
+            print("resting...")
+            v = rest(v)
+        }
+        t = t + 1
+    }
+    g = swim_https_channel(g)
+    return g
+}
+
+fn main() -> i64
+    uses [IO, Clock, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+{
+    print("=== Seabox v0.3 — Living Swimmer ===")
+    let mut g: SwimmerGenome = load_genome()
+    g = live(g)
+    g = next_generation(g)
+    persist_genome(g)
     return 0
 }

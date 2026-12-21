@@ -1,0 +1,7 @@
+mod lure
+
+fn main() -> i64 uses [IO, Deception.Alert] {
+    deception_alert("seabox-honeypot-probe")
+    print("LURE: honeypot tripped — attacker fingerprinted")
+    return 0
+}
