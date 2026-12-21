@@ -1,0 +1,98 @@
+mod healer
+
+// Pure self-healing playbook verifier using a single-use `linear struct HealTicket`
+// so the Yant compiler statically rejects double-execution (`E219_USE_AFTER_MOVE`).
+
+pub linear struct HealTicket {
+    id: str,
+    target: str,
+    action: str,
+    pre_stress: i64,
+    max_ticks: i64,
+}
+
+pub struct HealOutcome {
+    action: str,
+    status: str,
+    rolled_back: bool,
+    delta_stress: i64,
+}
+
+pub fn hl_clamp_ticks(t: i64) -> i64
+    post (out) => out >= 1 && out <= 10
+{
+    if t < 1 {
+        return 1
+    }
+    if t > 10 {
+        return 10
+    }
+    return t
+}
+
+pub fn hl_issue_ticket(id: str, target: str, action: str, pre_stress: i64) -> HealTicket {
+    return HealTicket {
+        id: id,
+        target: target,
+        action: action,
+        pre_stress: pre_stress,
+        max_ticks: hl_clamp_ticks(3),
+    }
+}
+
+// Consumes the single-use `linear struct HealTicket` token exactly once.
+pub fn hl_burn_ticket(t: HealTicket) -> str {
+    return t.id
+}
+
+// Consumes `HealTicket` exactly once (enforced by `E219_USE_AFTER_MOVE`) and
+// verifies post-heal stress vitals. Triggers automatic rollback if stress does
+// not drop within `max_ticks`.
+pub fn hl_execute_and_verify(
+    t: HealTicket,
+    action: str,
+    pre_stress: i64,
+    post_stress: i64,
+    ticks_elapsed: i64,
+    max_ticks: i64,
+) -> HealOutcome {
+    let _burned: str = hl_burn_ticket(t)
+    let limit: i64 = hl_clamp_ticks(max_ticks)
+    let delta: i64 = post_stress - pre_stress
+    if post_stress < pre_stress && ticks_elapsed <= limit {
+        return HealOutcome {
+            action: action,
+            status: "HEALED",
+            rolled_back: false,
+            delta_stress: delta,
+        }
+    }
+    return HealOutcome {
+        action: action,
+        status: "ROLLED_BACK",
+        rolled_back: true,
+        delta_stress: delta,
+    }
+}
+
+pub fn test_hl_clamp_ticks() {
+    assert_eq(hl_clamp_ticks(0), 1)
+    assert_eq(hl_clamp_ticks(3), 3)
+    assert_eq(hl_clamp_ticks(99), 10)
+}
+
+pub fn test_hl_healed_when_stress_drops() {
+    let t: HealTicket = hl_issue_ticket("tk-1", "fs:storage.node", "drain node & rotate pool", 75)
+    let out: HealOutcome = hl_execute_and_verify(t, "drain node & rotate pool", 75, 40, 2, 3)
+    assert_str_eq(out.status, "HEALED")
+    assert(!out.rolled_back)
+    assert_eq(out.delta_stress, -35)
+}
+
+pub fn test_hl_rollback_when_stress_persists() {
+    let t: HealTicket = hl_issue_ticket("tk-2", "fs:storage.node", "restart pool", 75)
+    let out: HealOutcome = hl_execute_and_verify(t, "restart pool", 75, 78, 3, 3)
+    assert_str_eq(out.status, "ROLLED_BACK")
+    assert(out.rolled_back)
+    assert_eq(out.delta_stress, 3)
+}

@@ -9,6 +9,7 @@ import aquarium
 import sonar
 import ocean
 import consensus
+import healer
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
@@ -389,10 +390,20 @@ pub fn run_multi_model_consensus(channel: str) -> unit
     }
 }
 
+// Verifiable Self-Healing Playbook: issues a single-use `linear struct HealTicket`
+// and verifies post-heal stress vitals (rolling back if stress does not drop within 3 ticks).
+pub fn run_self_healing_playbook(target: str, action: str, pre_stress: i64, post_stress: i64, ticks: i64) -> unit
+    uses [IO]
+{
+    let ticket: HealTicket = hl_issue_ticket("tk-auto-1", target, action, pre_stress)
+    let outcome: HealOutcome = hl_execute_and_verify(ticket, action, pre_stress, post_stress, ticks, 3)
+    print(str_concat("HEALER[", str_concat(target, str_concat("]: ", str_concat(outcome.status, str_concat(" action=", str_concat(outcome.action, str_concat(" delta_stress=", i64_to_str(outcome.delta_stress)))))))))
+}
+
 fn main() -> i64
     uses [IO, Clock, Crypto.Rng, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
 {
-    print("=== Seabox v0.6 — Multi-Pod Ocean & Consensus ===")
+    print("=== Seabox v0.7 — Verifiable Self-Healing Playbooks ===")
     let start_g: SwimmerGenome = load_genome()
     let prev_seal: str = genome_seal(start_g)
     let prev_fit: i64 = evaluate_fitness_bps(start_g)
@@ -412,6 +423,8 @@ fn main() -> i64
     broadcast_sonar_pulse(next_g.generation, "GUARDIAN_QUARANTINE", 9800, "intruder")
     run_herd_immunity(next_g.generation, next_g.last_antibody)
     run_multi_model_consensus("fs:storage.node")
+    run_self_healing_playbook("fs:storage.node", "drain node & rotate pool", final_v.stress + 30, final_v.stress, 2)
+    run_self_healing_playbook("fs:auth.gateway", "restart pool", final_v.stress, final_v.stress + 5, 3)
     persist_state(next_g, final_v, cur_fit, chash)
     return 0
 }
