@@ -17,7 +17,7 @@ jobs:
           git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
-      - name: Check manifest policy, 9 pure organs audit & 7 formal SMT-LIB2 proofs
+      - name: Check manifest policy, 10 pure organs audit & 8 formal SMT-LIB2 proofs
         run: |
           yant check --manifest yant.toml
           yant check src/serve.yant
@@ -30,12 +30,14 @@ jobs:
           yant audit src/sonar.yant | grep "pure module"
           yant audit src/ocean.yant | grep "pure module"
           yant audit src/consensus.yant | grep "pure module"
+          yant audit src/healer.yant | grep "pure module"
           yant prove --emit-smt2 src/brain.yant
           yant prove --emit-smt2 src/life.yant
           yant prove --emit-smt2 src/evolve.yant
           yant prove --emit-smt2 src/sonar.yant
           yant prove --emit-smt2 src/ocean.yant
-      - name: Run organ unit tests (36 tests across 9 pure organs)
+          yant prove --emit-smt2 src/healer.yant
+      - name: Run organ unit tests (39 tests across 10 pure organs)
         run: |
           yant test --ai src/brain.yant
           yant test --ai src/life.yant
@@ -46,6 +48,7 @@ jobs:
           yant test --ai src/sonar.yant
           yant test --ai src/ocean.yant
           yant test --ai src/consensus.yant
+          yant test --ai src/healer.yant
       - name: Record living patrol & verify bit-identical offline replay (RECORD_EQ_REPLAY)
         run: |
           rm -f memory/genome.json memory/aquarium.html
@@ -63,6 +66,8 @@ jobs:
           grep "sonar_rosetta:" /tmp/run1.txt
           grep "HERD_IMMUNITY" /tmp/run1.txt
           grep "consensus:" /tmp/run1.txt
+          grep "HEALER\[fs:storage.node\]: HEALED" /tmp/run1.txt
+          grep "HEALER\[fs:auth.gateway\]: ROLLED_BACK" /tmp/run1.txt
           test -f memory/aquarium.html
           grep "<svg" memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run2.txt

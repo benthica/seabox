@@ -6,7 +6,7 @@
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
-<h1 align="center">Seabox (<code>v0.6.0</code>)</h1>
+<h1 align="center">Seabox (<code>v0.7.0</code>)</h1>
 
 <p align="center">
   <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.6+</code>).</strong>
@@ -16,7 +16,7 @@ Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, *
 
 ---
 
-## Living Ecosystem Architecture (9 Pure Organs + Aquarium Server)
+## Living Ecosystem Architecture (10 Pure Organs + Aquarium Server)
 
 | Organ | Module | Role & Compiler Guarantee |
 | :--- | :--- | :--- |
@@ -29,6 +29,7 @@ Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, *
 | **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and proves `sn_clamp_bps` |
 | **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.yant`](src/ocean.yant) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
 | **9. Multi-Model Consensus** | [`src/consensus.yant`](src/consensus.yant) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
+| **10. Verifiable Self-Healing Playbooks** | [`src/healer.yant`](src/healer.yant) | Pure `uses []` (`pure module`) — issues single-use `linear struct HealTicket` (`E219_USE_AFTER_MOVE`), executes & verifies post-heal stress vitals, triggers automatic rollback if stress does not drop within 3 ticks, and proves `hl_clamp_ticks` (`1..=10`) |
 
 ---
 
