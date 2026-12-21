@@ -6,10 +6,10 @@
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
-<h1 align="center">Seabox (<code>v0.4.0</code>)</h1>
+<h1 align="center">Seabox (<code>v0.5.0</code>)</h1>
 
 <p align="center">
-  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Swimmer School + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.5.1+</code>).</strong>
+  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Swimmer School + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.6+</code>).</strong>
 </p>
 
 Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes with antibody memory, and renders a live **SVG Aquarium Dashboard**.
@@ -26,6 +26,7 @@ Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, *
 | **4. Multi-Swimmer School** | [`src/school.yant`](src/school.yant) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
 | **5. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
 | **6. Live Aquarium Dashboard** | [`src/aquarium.yant`](src/aquarium.yant) + [`src/serve.yant`](src/serve.yant) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
+| **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) |
 
 ---
 
@@ -46,15 +47,19 @@ heartbeat tick=0 mood=ALERT energy=85 stress=50 health=72 next_ms=2550
 ...
 dream: consolidated memory fitness_bps=6934
 swim[https:raw.githubusercontent.com] ts=1797861385655 score=0.1403987 school=SCHOOL_HEALTHY
+sonar_tx: #a331.09800.intruder pqc_sig=true peer_ok=true decoy_ok=true
+sonar_rosetta: [gen=1] QUARANTINE score=9800bps tag=intruder
 memory saved gen=1 seal=fc58a1a7d56059deb874d203d409eb718996ffc32d18cc24e584d4b35720bced chain=603dfce0c997eb09cb933647e4dce16a85c5f7707d8fe124d20c0dddacf4d1c5
 aquarium snapshot saved: ./memory/aquarium.html
 
-=== Run 2 (Wakes Gen 1 -> Dream Fitness 7319 -> Scout Auto-Throttles) ===
+=== Run 2 (Wakes Gen 1 -> Dream Fitness 7319 -> Scout Auto-Throttles -> Sonar Mutates Gen 2) ===
 woke gen=1 antibodies=3
 ...
 swim[fs:auth.gateway] ts=1797861389562 score=0.550183 school=SCOUT_THROTTLE
   result: AUTONOMOUS: applied rate-limit throttle
 dream: consolidated memory fitness_bps=7319
+sonar_tx: #80c7.09800.intruder pqc_sig=true peer_ok=true decoy_ok=true
+sonar_rosetta: [gen=2] QUARANTINE score=9800bps tag=intruder
 memory saved gen=2 seal=46622fee21026d6d1a7cad16dfe116fdbbce52b97ba6c0d053811b33f529e1c8 chain=7e493f5f68f3b6f432b0b02976c4aa4d0072339a0437becc22d9337c58e37433
 aquarium snapshot saved: ./memory/aquarium.html
 ```
