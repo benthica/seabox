@@ -3,6 +3,9 @@ mod main
 import brain
 import life
 import immune
+import evolve
+import school
+import aquarium
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
@@ -27,17 +30,26 @@ pub fn load_genome() -> SwimmerGenome
 }
 
 // Separate persistence function (no AI.Infer here -> satisfies E247 Capability Ratchet)
-pub fn persist_genome(g: SwimmerGenome) -> unit
+pub fn persist_state(g: SwimmerGenome, v: Vitals, fitness_bps: i64, chain_digest: str) -> unit
     uses [IO, FS.Write("./memory/*")]
 {
     let raw: str = genome_to_json(g)
     let seal: str = genome_seal(g)
     match fs_write("./memory/genome.json", raw) {
         Ok(_) => {
-            print(str_concat("memory saved gen=", str_concat(i64_to_str(g.generation), str_concat(" seal=", seal))))
+            print(str_concat("memory saved gen=", str_concat(i64_to_str(g.generation), str_concat(" seal=", str_concat(seal, str_concat(" chain=", chain_digest))))))
         }
         Err(e) => {
             print(str_concat("memory save error: ", e))
+        }
+    }
+    let html: str = render_dashboard_html(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, fitness_bps, seal)
+    match fs_write("./memory/aquarium.html", html) {
+        Ok(_) => {
+            print("aquarium snapshot saved: ./memory/aquarium.html")
+        }
+        Err(e) => {
+            print(str_concat("aquarium save error: ", e))
         }
     }
 }
@@ -60,8 +72,11 @@ pub fn swim_channel_g(
     let score: f64 = anomaly_score_g(g, m)
     let seal: str = seal_observation(channel, score)
     let decision: uncertain[SwimmerAction] = decide_g(g, m)
+    let score_bps: i64 = clamp_fitness(f64_to_i64(score * 10000.0))
+    let conf_bps: i64 = clamp_fitness(f64_to_i64(confidence_of(decision) * 10000.0))
+    let rep: SchoolReport = coordinate_school(score_bps, false, conf_bps)
 
-    print(str_concat("swim[", str_concat(channel, str_concat("] ts=", str_concat(i64_to_str(ts), str_concat(" score=", f64_to_str(score)))))))
+    print(str_concat("swim[", str_concat(channel, str_concat("] ts=", str_concat(i64_to_str(ts), str_concat(" score=", str_concat(f64_to_str(score), str_concat(" school=", rep.consensus))))))))
     print(str_concat("  seal: ", seal))
 
     match settle(decision, 0.80) {
@@ -110,7 +125,8 @@ pub fn patrol_raw(
 {
     let v: Verdict = scan_payload(raw)
     if v.infected {
-        print(str_concat("IMMUNE: quarantined ", str_concat(channel_name, str_concat(" reason=", v.reason))))
+        let rep: SchoolReport = coordinate_school(10000, true, 10000)
+        print(str_concat("IMMUNE[", str_concat(rep.consensus, str_concat("]: quarantined ", str_concat(channel_name, str_concat(" reason=", v.reason))))))
         if is_known_antibody(v.signature, g.last_antibody) {
             print("IMMUNE: known antibody — instant block")
         }
@@ -154,6 +170,56 @@ pub fn storage_anomaly_pct(g: SwimmerGenome) -> i64
     }
 }
 
+// Dream Mode: offline memory consolidation on healthy vs incident samples without touching prod.
+pub fn dream_consolidate(g: SwimmerGenome) -> SwimmerGenome
+    uses [IO, FS.Read("./channels/*")]
+{
+    let mut cur: SwimmerGenome = g
+    let mut healthy_bps: i64 = 1000
+    let mut incident_bps: i64 = 5000
+    match fs_read("./channels/api_metrics.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            cur = learn(cur, m, false, 800)
+            healthy_bps = clamp_fitness(f64_to_i64(anomaly_score_g(cur, m) * 10000.0))
+        }
+        Err(_) => {}
+    }
+    match fs_read("./channels/auth_gateway.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            cur = learn(cur, m, true, 800)
+            incident_bps = clamp_fitness(f64_to_i64(anomaly_score_g(cur, m) * 10000.0))
+        }
+        Err(_) => {}
+    }
+    let fit: i64 = dream_fitness_bps(healthy_bps, incident_bps)
+    print(str_concat("dream: consolidated memory fitness_bps=", i64_to_str(fit)))
+    return cur
+}
+
+pub fn evaluate_fitness_bps(g: SwimmerGenome) -> i64
+    uses [FS.Read("./channels/*")]
+{
+    let mut healthy_bps: i64 = 1000
+    let mut incident_bps: i64 = 5000
+    match fs_read("./channels/api_metrics.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            healthy_bps = clamp_fitness(f64_to_i64(anomaly_score_g(g, m) * 10000.0))
+        }
+        Err(_) => {}
+    }
+    match fs_read("./channels/auth_gateway.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            incident_bps = clamp_fitness(f64_to_i64(anomaly_score_g(g, m) * 10000.0))
+        }
+        Err(_) => {}
+    }
+    return dream_fitness_bps(healthy_bps, incident_bps)
+}
+
 pub fn swim_https_channel(g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
@@ -179,7 +245,7 @@ pub fn swim_https_channel(g: SwimmerGenome) -> SwimmerGenome
     }
 }
 
-pub fn live(start_g: SwimmerGenome) -> SwimmerGenome
+pub fn live_patrol(start_g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, FS.Read("./channels/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
     let mut g: SwimmerGenome = start_g
@@ -196,11 +262,13 @@ pub fn live(start_g: SwimmerGenome) -> SwimmerGenome
         let interval: i64 = heartbeat_interval_ms(v)
         print(str_concat("heartbeat tick=", str_concat(i64_to_str(t), str_concat(" mood=", str_concat(mood(v), str_concat(" energy=", str_concat(i64_to_str(v.energy), str_concat(" stress=", str_concat(i64_to_str(v.stress), str_concat(" health=", str_concat(i64_to_str(v.health), str_concat(" next_ms=", i64_to_str(interval)))))))))))))
         if should_rest(v) {
-            print("resting...")
+            print("resting & entering dream mode...")
             v = rest(v)
+            g = dream_consolidate(g)
         }
         t = t + 1
     }
+    g = dream_consolidate(g)
     g = swim_https_channel(g)
     return g
 }
@@ -208,10 +276,23 @@ pub fn live(start_g: SwimmerGenome) -> SwimmerGenome
 fn main() -> i64
     uses [IO, Clock, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
-    print("=== Seabox v0.3 — Living Swimmer ===")
-    let mut g: SwimmerGenome = load_genome()
-    g = live(g)
-    g = next_generation(g)
-    persist_genome(g)
+    print("=== Seabox v0.4 — Living Swimmer School & Aquarium ===")
+    let start_g: SwimmerGenome = load_genome()
+    let prev_seal: str = genome_seal(start_g)
+    let prev_fit: i64 = evaluate_fitness_bps(start_g)
+
+    let mut evolved_g: SwimmerGenome = live_patrol(start_g)
+    let cur_fit: i64 = evaluate_fitness_bps(evolved_g)
+    if should_rollback(prev_fit, cur_fit) {
+        print("evolve: fitness regression detected — rolling back to previous genome")
+        evolved_g = start_g
+    }
+
+    let next_g: SwimmerGenome = next_generation(evolved_g)
+    let cur_seal: str = genome_seal(next_g)
+    let entry: GenomeChainEntry = chain_link(prev_seal, cur_seal, next_g.generation, cur_fit)
+    let chash: str = chain_hash(entry)
+    let final_v: Vitals = tick(born(), storage_anomaly_pct(next_g))
+    persist_state(next_g, final_v, cur_fit, chash)
     return 0
 }

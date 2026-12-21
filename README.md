@@ -6,57 +6,57 @@
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
-<h1 align="center">Seabox (<code>v0.3.0</code>)</h1>
+<h1 align="center">Seabox (<code>v0.4.0</code>)</h1>
 
 <p align="center">
-  <strong>Living, capability-bounded autonomous ML caretaker (<em>Swimmer</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.5.1+</code>).</strong>
+  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Swimmer School + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.5.1+</code>).</strong>
 </p>
 
-Inside Seabox, a living ML caretaker called **Swimmer** breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), learns from incidents via deterministic SGD, remembers its genome across restarts, quarantines injection probes with antibody memory, and escalates uncertain or critical decisions to humans.
-
-> *"Like a fish in water: Swimmer can swim anywhere a channel exists, learn and adapt over generations, and the compiler mathematically guarantees it can never cross into any channel that isn't open."*
+Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes with antibody memory, and renders a live **SVG Aquarium Dashboard**.
 
 ---
 
-## Living Software Architecture (4 Organs)
+## Living Ecosystem Architecture (6 Pure Organs + Aquarium Server)
 
 | Organ | Module | Role & Compiler Guarantee |
 | :--- | :--- | :--- |
-| **1. Heartbeat & Vitals** | [`src/life.yant`](src/life.yant) | Pure `uses []` (`pure module`) — tracks `energy`, `stress`, `health`, `age_ticks`, `mood` (`CALM` / `ALERT` / `STRESSED` / `EXHAUSTED`), and adaptive `heartbeat_interval_ms` (`5000ms` down to `100ms`); `clamp_pct` & `interval_from_stress` formally provable via `yant prove --emit-smt2` |
-| **2. Plastic Brain (Online ML)** | [`src/brain.yant`](src/brain.yant) | Pure `uses []` (`pure module`) — `SwimmerGenome` adapts its 4 feature weights via deterministic Kala-style SGD (`learn`), wraps decisions in probabilistic `uncertain[SwimmerAction]` (`E248`), seals observations & genomes with RFC 7693 **BLAKE2b-256**, and proves `clamp_budget` & `clamp_weight_bps` via `yant prove` |
-| **3. Persistent Memory** | [`src/main.yant`](src/main.yant) + `./memory/genome.json` | Scoped `FS.Read("./memory/*")` & `FS.Write("./memory/*")` in separate functions (respecting `E247` Capability Ratchet); Swimmer wakes up remembering its generation, learned weights, and antibodies |
-| **4. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner detects injection markers (`;`, `|`, `$(`, `` ` ``, `<script`, `ignore previous`, `rm -rf`), fingerprints threats via BLAKE2b antibody memory (`ct_eq`), and pairs with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
+| **1. Heartbeat & Vitals** | [`src/life.yant`](src/life.yant) | Pure `uses []` (`pure module`) — tracks `energy`, `stress`, `health`, `age_ticks`, `mood` (`CALM`/`ALERT`/`STRESSED`/`EXHAUSTED`), and adaptive `heartbeat_interval_ms`; `clamp_pct` & `interval_from_stress` formally provable via `yant prove --emit-smt2` |
+| **2. Plastic Brain (Online ML)** | [`src/brain.yant`](src/brain.yant) | Pure `uses []` (`pure module`) — `SwimmerGenome` adapts via deterministic SGD (`learn`), gates decisions with `uncertain[SwimmerAction]` (`E248`), seals observations with **BLAKE2b-256**, and proves `clamp_budget` & `clamp_weight_bps` |
+| **3. Genome Evolution & Dream Mode** | [`src/evolve.yant`](src/evolve.yant) | Pure `uses []` (`pure module`) — computes `dream_fitness_bps`, links generations into a tamper-evident **BLAKE2b-256 hash chain**, enforces automatic rollback on regression (`should_rollback`), and proves `clamp_fitness` |
+| **4. Multi-Swimmer School** | [`src/school.yant`](src/school.yant) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
+| **5. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
+| **6. Live Aquarium Dashboard** | [`src/aquarium.yant`](src/aquarium.yant) + [`src/serve.yant`](src/serve.yant) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
 
 ---
 
-## Live Output (Learning & Memory Across Restarts)
+## Live Output (School, Dream Mode & Hash-Chained Evolution)
 
 ```text
-=== Run 1 (Fresh Birth) ===
-=== Seabox v0.3 — Living Swimmer ===
+=== Run 1 (Fresh Birth -> Dream Consolidation -> Gen 1) ===
+=== Seabox v0.4 — Living Swimmer School & Aquarium ===
 born gen=0
-swim[fs:metrics.api] ts=1797860553702 score=0.09415
+swim[fs:metrics.api] ts=1797861385246 score=0.09415 school=SCHOOL_HEALTHY
   result: AUTONOMOUS: channel healthy — continue swimming
-swim[fs:auth.gateway] ts=1797860553702 score=0.361774
+swim[fs:auth.gateway] ts=1797861385247 score=0.361774 school=HEALER_ESCALATE
   result: UNCERTAIN_ESCALATED: drain node & rotate pool
-swim[fs:storage.node] ts=1797860553702 score=1
+swim[fs:storage.node] ts=1797861385247 score=1 school=HEALER_ESCALATE
   result: APPROVED_REMEDIATION: drain node & rotate pool
-IMMUNE: quarantined fs:intruder.probe reason=detected marker: ;
+IMMUNE[GUARDIAN_QUARANTINE]: quarantined fs:intruder.probe reason=detected marker: ;
 heartbeat tick=0 mood=ALERT energy=85 stress=50 health=72 next_ms=2550
 ...
-IMMUNE: quarantined fs:intruder.probe reason=detected marker: ;
-IMMUNE: known antibody — instant block
-heartbeat tick=2 mood=STRESSED energy=55 stress=100 health=39 next_ms=100
-swim[https:raw.githubusercontent.com] ts=1797860553877 score=0.1344976
-  result: AUTONOMOUS: channel healthy — continue swimming
-memory saved gen=1 seal=fcffc572e57b953034c01216f3d50549d2c9bf7baa9596adaa7b4f64d9579945
+dream: consolidated memory fitness_bps=6934
+swim[https:raw.githubusercontent.com] ts=1797861385655 score=0.1403987 school=SCHOOL_HEALTHY
+memory saved gen=1 seal=fc58a1a7d56059deb874d203d409eb718996ffc32d18cc24e584d4b35720bced chain=603dfce0c997eb09cb933647e4dce16a85c5f7707d8fe124d20c0dddacf4d1c5
+aquarium snapshot saved: ./memory/aquarium.html
 
-=== Run 2 (Wakes Up Remembering Gen 1 + 3 Antibodies, Learns to Auto-Throttle) ===
+=== Run 2 (Wakes Gen 1 -> Dream Fitness 7319 -> Scout Auto-Throttles) ===
 woke gen=1 antibodies=3
 ...
-swim[fs:auth.gateway] ts=1797860555063 score=0.566489
+swim[fs:auth.gateway] ts=1797861389562 score=0.550183 school=SCOUT_THROTTLE
   result: AUTONOMOUS: applied rate-limit throttle
-memory saved gen=2 seal=965115fc779447eb8861664f428893c2e60cc93dc401e4f85ca377068420e31d
+dream: consolidated memory fitness_bps=7319
+memory saved gen=2 seal=46622fee21026d6d1a7cad16dfe116fdbbce52b97ba6c0d053811b33f529e1c8 chain=7e493f5f68f3b6f432b0b02976c4aa4d0072339a0437becc22d9337c58e37433
+aquarium snapshot saved: ./memory/aquarium.html
 ```
 
 ---
@@ -66,30 +66,32 @@ memory saved gen=2 seal=965115fc779447eb8861664f428893c2e60cc93dc401e4f85ca37706
 Requires [`yant`](https://github.com/yantna/yant/releases/latest) (`v2.5.1+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
-# 1. Check types, scoped capabilities, and deny policy (yant.toml)
+# 1. Check manifest policy and live Aquarium HTTP server
 yant check --manifest yant.toml
+yant check src/serve.yant
 
-# 2. Confirm all 3 core organs are 100% pure (zero side effects)
-yant audit src/brain.yant
-yant audit src/life.yant
-yant audit src/immune.yant
+# 2. Confirm all 6 core organs are 100% pure (zero side effects)
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant; do
+  yant audit "$f"
+done
 
-# 3. Run unit tests across all 3 organs (19 tests total)
-yant test --ai src/brain.yant
-yant test --ai src/life.yant
-yant test --ai src/immune.yant
+# 3. Run unit tests across all 6 organs (29 tests total)
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant; do
+  yant test --ai "$f"
+done
 
 # 4. Formally emit SMT-LIB2 proof obligations
 yant prove --emit-smt2 src/brain.yant
 yant prove --emit-smt2 src/life.yant
+yant prove --emit-smt2 src/evolve.yant
 
-# 5. Run live living patrol, record trace, and replay offline at zero API cost
+# 5. Run live patrol, record trace, replay offline, and inspect ./memory/aquarium.html
 YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record swim.ytrace --manifest yant.toml
-rm -f memory/genome.json
+rm -f memory/genome.json memory/aquarium.html
 YANT_AUTO_APPROVE=1 yant replay swim.ytrace --manifest yant.toml
 
-# 6. Trip the air-gapped deception lure
-yant run src/lure.yant
+# 6. Serve the live Aquarium Dashboard on http://127.0.0.1:8787
+yant run src/serve.yant
 ```
 
 ## License

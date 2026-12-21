@@ -20,26 +20,36 @@ jobs:
       - name: Check manifest policy, pure organs audit & formal proofs
         run: |
           yant check --manifest yant.toml
+          yant check src/serve.yant
           yant audit src/brain.yant | grep "pure module"
           yant audit src/life.yant | grep "pure module"
           yant audit src/immune.yant | grep "pure module"
+          yant audit src/evolve.yant | grep "pure module"
+          yant audit src/school.yant | grep "pure module"
+          yant audit src/aquarium.yant | grep "pure module"
           yant prove --emit-smt2 src/brain.yant
           yant prove --emit-smt2 src/life.yant
-      - name: Run organ unit tests
+          yant prove --emit-smt2 src/evolve.yant
+      - name: Run organ unit tests (29 tests across 6 pure organs)
         run: |
           yant test --ai src/brain.yant
           yant test --ai src/life.yant
           yant test --ai src/immune.yant
+          yant test --ai src/evolve.yant
+          yant test --ai src/school.yant
+          yant test --ai src/aquarium.yant
       - name: Record living patrol & replay offline
         run: |
-          rm -f memory/genome.json
+          rm -f memory/genome.json memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record /tmp/swim.ytrace --manifest yant.toml
-          rm -f memory/genome.json
+          rm -f memory/genome.json memory/aquarium.html
           YANT_AUTO_APPROVE=1 yant replay /tmp/swim.ytrace --manifest yant.toml
-      - name: Verify persistent genome memory across restarts
+      - name: Verify persistent genome memory, chain & aquarium snapshot
         run: |
-          rm -f memory/genome.json
+          rm -f memory/genome.json memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | grep "born gen=0"
+          test -f memory/aquarium.html
+          grep "<svg" memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run2.txt
           grep "woke gen=1" /tmp/run2.txt
       - name: Verify air-gapped deception lure

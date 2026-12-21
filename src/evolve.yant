@@ -1,0 +1,85 @@
+mod evolve
+
+pub struct GenomeChainEntry {
+    generation: i64,
+    prev_seal: str,
+    cur_seal: str,
+    fitness_bps: i64,
+}
+
+pub fn clamp_fitness(v: i64) -> i64
+    post (out) => out >= 0 && out <= 10000
+{
+    if v < 0 {
+        return 0
+    }
+    if v > 10000 {
+        return 10000
+    }
+    return v
+}
+
+pub fn chain_link(prev_seal: str, cur_seal: str, gen: i64, fitness_bps: i64) -> GenomeChainEntry {
+    return GenomeChainEntry {
+        generation: gen,
+        prev_seal: prev_seal,
+        cur_seal: cur_seal,
+        fitness_bps: clamp_fitness(fitness_bps),
+    }
+}
+
+pub fn chain_hash(e: GenomeChainEntry) -> str {
+    let s1 = str_concat("seabox-chain|gen=", i64_to_str(e.generation))
+    let s2 = str_concat(s1, "|prev=")
+    let s3 = str_concat(s2, e.prev_seal)
+    let s4 = str_concat(s3, "|cur=")
+    let s5 = str_concat(s4, e.cur_seal)
+    let s6 = str_concat(s5, "|fit=")
+    let payload = str_concat(s6, i64_to_str(e.fitness_bps))
+    return crypto_bytes_to_hex(crypto_blake2b(payload))
+}
+
+pub fn should_rollback(prev_fitness_bps: i64, cur_fitness_bps: i64) -> bool {
+    return cur_fitness_bps + 200 < prev_fitness_bps
+}
+
+pub fn dream_fitness_bps(healthy_score_bps: i64, incident_score_bps: i64) -> i64 {
+    return clamp_fitness(5000 + (incident_score_bps - healthy_score_bps) / 2)
+}
+
+fn test_clamp_fitness_contract() {
+    assert_eq(clamp_fitness(-500), 0)
+    assert_eq(clamp_fitness(0), 0)
+    assert_eq(clamp_fitness(4250), 4250)
+    assert_eq(clamp_fitness(10000), 10000)
+    assert_eq(clamp_fitness(15000), 10000)
+}
+
+fn test_chain_hash_deterministic() {
+    let e1 = chain_link("genesis", "seal_v1", 1, 8200)
+    let e2 = chain_link("genesis", "seal_v1", 1, 8200)
+    let e3 = chain_link("genesis", "seal_v2", 1, 8200)
+    let h1 = chain_hash(e1)
+    let h2 = chain_hash(e2)
+    let h3 = chain_hash(e3)
+    assert_str_eq(h1, h2)
+    assert_eq(str_len(h1), 64)
+    assert(!str_eq(h1, h3))
+}
+
+fn test_rollback_guard() {
+    assert(should_rollback(8000, 7799))
+    assert(!should_rollback(8000, 7800))
+    assert(!should_rollback(8000, 7900))
+    assert(!should_rollback(8000, 8500))
+}
+
+fn test_dream_fitness_improves_separation() {
+    let weak = dream_fitness_bps(4000, 5000)
+    let strong = dream_fitness_bps(1000, 9000)
+    assert_eq(weak, 5500)
+    assert_eq(strong, 9000)
+    assert(strong > weak)
+    assert_eq(dream_fitness_bps(0, 10000), 10000)
+    assert_eq(dream_fitness_bps(10000, 0), 0)
+}

@@ -1,0 +1,13 @@
+mod serve
+import aquarium
+
+fn main() -> i64
+    uses [IO, Net.Listen]
+{
+    let html: str = render_dashboard_html(1, "CALM", 90, 15, 92, 3, 7200, "demo-seal")
+    match http_serve_once(8787, html) {
+        Ok(_) => print("Aquarium dashboard served on http://127.0.0.1:8787"),
+        Err(e) => print(str_concat("Aquarium server error: ", e)),
+    }
+    return 0
+}
