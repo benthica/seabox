@@ -1,6 +1,12 @@
-# Seabox
+<p align="center">
+  <img src="assets/seabox_logo.jpg" width="120" height="120" alt="Seabox — Pixel Swimmer logo">
+</p>
 
-**Seabox** is an autonomous, capability-bounded ML monitoring & self-care runtime built in **[Yant](https://github.com/yantna/yant)** (`v2.5.1`).
+<h1 align="center">Seabox</h1>
+
+<p align="center">
+  <strong>Capability-bounded autonomous ML caretaker (<em>Swimmer</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.5.1</code>).</strong>
+</p>
 
 Inside Seabox, a lightweight ML caretaker called **Swimmer** swims across every channel you explicitly open via Yant's `uses [...]` capabilities — inspecting telemetry, detecting anomalies, handling safe actions autonomously, and escalating uncertain or high-impact events to humans.
 
