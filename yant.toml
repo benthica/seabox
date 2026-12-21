@@ -1,0 +1,12 @@
+[package]
+name = "seabox"
+version = "0.1.0"
+entry = "src/main.yant"
+
+[policy]
+deny = ["Proc", "FS.Write", "FFI"]
+
+[ai]
+allow_models = ["local", "llama3"]
+local_only = true
+max_steps = 50

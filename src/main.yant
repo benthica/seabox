@@ -1,0 +1,108 @@
+mod main
+
+import brain
+
+// Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
+pub fn sanitize_advice(raw: untrusted[str]) -> str {
+    let s: str = trust(raw)
+    if str_contains(s, ";") || str_contains(s, "|") || str_contains(s, "$(") {
+        return "REDACTED: unsafe characters in AI advice"
+    }
+    return s
+}
+
+// Swim through a single declared channel, score it with the pure ML brain,
+// handle low-risk actions autonomously, and escalate uncertain or critical events.
+pub fn swim_channel(
+    channel: str,
+    m: ChannelMetric,
+    step: i64,
+    max_steps: i64,
+) -> str
+    uses [IO, Clock, AI.Infer("local"), Human.Approve]
+{
+    let safe_step: i64 = clamp_budget(step, max_steps)
+    if !autonomy_budget_check(safe_step, max_steps) {
+        return "STOPPED: swimmer step budget reached"
+    }
+
+    let ts: i64 = clock_now_ms()
+    let score: f64 = anomaly_score(m)
+    let seal: str = seal_observation(channel, score)
+    let decision: uncertain[SwimmerAction] = decide(m)
+
+    print(str_concat("swim[", str_concat(channel, str_concat("] ts=", str_concat(i64_to_str(ts), str_concat(" score=", f64_to_str(score)))))))
+    print(str_concat("  seal: ", seal))
+
+    match settle(decision, 0.80) {
+        Some(act) => {
+            let label: str = action_label(act)
+            if str_eq(label, "HEALTHY") {
+                return "AUTONOMOUS: channel healthy — continue swimming"
+            }
+            if str_eq(label, "THROTTLE") {
+                return "AUTONOMOUS: applied rate-limit throttle"
+            }
+            // High-impact ESCALATE: consult local AI and gate via Human.Approve (E247 ratchet)
+            match ai_infer("local", str_concat("diagnose critical channel: ", channel)) {
+                Ok(raw_advice) => {
+                    let advice: str = sanitize_advice(raw_advice)
+                    if human_approve("swimmer_escalate", str_concat(channel, str_concat(" -> ", advice))) {
+                        return str_concat("APPROVED_REMEDIATION: ", advice)
+                    }
+                    return "DEFERRED: operator declined escalation"
+                }
+                Err(e) => {
+                    return str_concat("AI_UNAVAILABLE: ", e)
+                }
+            }
+        }
+        None => {
+            // Borderline confidence (< 0.80): Swimmer does not guess — asks local AI + logs
+            match ai_infer("local", str_concat("inspect borderline channel: ", channel)) {
+                Ok(raw_note) => {
+                    let note: str = sanitize_advice(raw_note)
+                    return str_concat("UNCERTAIN_ESCALATED: ", note)
+                }
+                Err(e) => {
+                    return str_concat("UNCERTAIN_NO_AI: ", e)
+                }
+            }
+        }
+    }
+}
+
+fn main() -> i64
+    uses [IO, Clock, AI.Infer("local"), Human.Approve]
+{
+    print("=== Seabox Swimmer Patrol ===")
+
+    // Channel 1: Healthy API metrics
+    let ch1: ChannelMetric = ChannelMetric {
+        cpu_pct: 22.0,
+        err_rate: 0.001,
+        latency_ms: 35.0,
+        req_per_sec: 420.0,
+    }
+    print(str_concat("  result: ", swim_channel("metrics.api", ch1, 0, 50)))
+
+    // Channel 2: Borderline latency spike (confidence < 0.80 -> uncertain[T] escalation)
+    let ch2: ChannelMetric = ChannelMetric {
+        cpu_pct: 60.0,
+        err_rate: 0.04,
+        latency_ms: 310.0,
+        req_per_sec: 1100.0,
+    }
+    print(str_concat("  result: ", swim_channel("auth.gateway", ch2, 1, 50)))
+
+    // Channel 3: Critical overload (escalates with Human.Approve ratchet)
+    let ch3: ChannelMetric = ChannelMetric {
+        cpu_pct: 96.0,
+        err_rate: 0.24,
+        latency_ms: 1350.0,
+        req_per_sec: 4700.0,
+    }
+    print(str_concat("  result: ", swim_channel("storage.node", ch3, 2, 50)))
+
+    return 0
+}

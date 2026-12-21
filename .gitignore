@@ -1,0 +1,4 @@
+*.ytrace
+*.exe
+target/
+.yant-cache/

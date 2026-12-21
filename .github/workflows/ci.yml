@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-seabox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Yant compiler from yantna/yant
+        run: |
+          git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
+          cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
+          echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+      - name: Check manifest policy, pure brain audit & formal proof
+        run: |
+          yant check --manifest yant.toml
+          yant audit src/brain.yant | grep "pure module"
+          yant prove --emit-smt2 src/brain.yant
+      - name: Run Swimmer brain unit tests
+        run: |
+          yant test --ai src/brain.yant
+      - name: Record Swimmer patrol & replay offline
+        run: |
+          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record /tmp/swim.ytrace --manifest yant.toml
+          YANT_AUTO_APPROVE=1 yant replay /tmp/swim.ytrace --manifest yant.toml
