@@ -6,6 +6,7 @@ import immune
 import evolve
 import school
 import aquarium
+import sonar
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
@@ -273,10 +274,63 @@ pub fn live_patrol(start_g: SwimmerGenome) -> SwimmerGenome
     return g
 }
 
-fn main() -> i64
-    uses [IO, Clock, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+fn bool_word(b: bool) -> str {
+    if b { return "true" }
+    return "false"
+}
+
+// Broadcast a PQC + Honey-encrypted Sonar dialect pulse across the Swimmer School.
+// Outputs deterministic status flags so `yant run --record` / `yant replay` stays bit-identical.
+pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str) -> unit
+    uses [IO, Crypto.Rng]
 {
-    print("=== Seabox v0.4 — Living Swimmer School & Aquarium ===")
+    let code: i64 = sn_consensus_to_code(consensus)
+    let pulse: str = sn_encode(gen, "seabox-pod-alpha", code, score_bps, tag)
+
+    let sender_kp: str = pqc_kem_keygen()
+    let receiver_kp: str = pqc_kem_keygen()
+    let outsider_kp: str = pqc_kem_keygen()
+    let sender_pk: str = sn_split_pk(sender_kp)
+    let sender_sk: str = sn_split_sk(sender_kp)
+    let receiver_pk: str = sn_split_pk(receiver_kp)
+    let receiver_sk: str = sn_split_sk(receiver_kp)
+    let outsider_sk: str = sn_split_sk(outsider_kp)
+
+    let enc: str = pqc_kem_encap(receiver_pk)
+    let ct_hex: str = sn_split_ct(enc)
+    let nonce: bytes[24] = csprng_bytes()
+
+    let mut sig_ok: bool = false
+    let mut peer_ok: bool = false
+    let mut decoy_ok: bool = false
+
+    match pqc_kem_decap(receiver_sk, ct_hex) {
+        Ok(pod_secret) => {
+            let honey_ct: str = honey_encrypt(pod_secret, nonce, pulse)
+            let sig_hex: str = pqc_sign(sender_sk, honey_ct)
+            sig_ok = pqc_verify(sender_pk, honey_ct, sig_hex)
+            let peer_pulse: str = honey_decrypt(pod_secret, nonce, honey_ct, "~0000.00120.")
+            peer_ok = sn_verify_pulse(peer_pulse, gen, "seabox-pod-alpha", code)
+
+            match pqc_kem_decap(outsider_sk, ct_hex) {
+                Ok(wrong_secret) => {
+                    let decoy: str = honey_decrypt(wrong_secret, nonce, honey_ct, "~0000.00120.")
+                    decoy_ok = str_starts_with(decoy, "~0000.00120.") && !str_eq(decoy, peer_pulse)
+                }
+                Err(_) => {}
+            }
+        }
+        Err(_) => {}
+    }
+
+    print(str_concat("sonar_tx: ", str_concat(pulse, str_concat(" pqc_sig=", str_concat(bool_word(sig_ok), str_concat(" peer_ok=", str_concat(bool_word(peer_ok), str_concat(" decoy_ok=", bool_word(decoy_ok)))))))))
+    print(str_concat("sonar_rosetta: ", sn_rosetta(gen, code, score_bps, tag)))
+}
+
+fn main() -> i64
+    uses [IO, Clock, Crypto.Rng, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+{
+    print("=== Seabox v0.5 — Living Swimmer School (Sonar Dialect) ===")
     let start_g: SwimmerGenome = load_genome()
     let prev_seal: str = genome_seal(start_g)
     let prev_fit: i64 = evaluate_fitness_bps(start_g)
@@ -293,6 +347,7 @@ fn main() -> i64
     let entry: GenomeChainEntry = chain_link(prev_seal, cur_seal, next_g.generation, cur_fit)
     let chash: str = chain_hash(entry)
     let final_v: Vitals = tick(born(), storage_anomaly_pct(next_g))
+    broadcast_sonar_pulse(next_g.generation, "GUARDIAN_QUARANTINE", 9800, "intruder")
     persist_state(next_g, final_v, cur_fit, chash)
     return 0
 }

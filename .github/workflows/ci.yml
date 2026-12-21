@@ -27,10 +27,12 @@ jobs:
           yant audit src/evolve.yant | grep "pure module"
           yant audit src/school.yant | grep "pure module"
           yant audit src/aquarium.yant | grep "pure module"
+          yant audit src/sonar.yant | grep "pure module"
           yant prove --emit-smt2 src/brain.yant
           yant prove --emit-smt2 src/life.yant
           yant prove --emit-smt2 src/evolve.yant
-      - name: Run organ unit tests (29 tests across 6 pure organs)
+          yant prove --emit-smt2 src/sonar.yant
+      - name: Run organ unit tests (32 tests across 7 pure organs)
         run: |
           yant test --ai src/brain.yant
           yant test --ai src/life.yant
@@ -38,16 +40,20 @@ jobs:
           yant test --ai src/evolve.yant
           yant test --ai src/school.yant
           yant test --ai src/aquarium.yant
+          yant test --ai src/sonar.yant
       - name: Record living patrol & replay offline
         run: |
           rm -f memory/genome.json memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record /tmp/swim.ytrace --manifest yant.toml
           rm -f memory/genome.json memory/aquarium.html
           YANT_AUTO_APPROVE=1 yant replay /tmp/swim.ytrace --manifest yant.toml
-      - name: Verify persistent genome memory, chain & aquarium snapshot
+      - name: Verify persistent genome memory, Sonar dialect evolution & aquarium snapshot
         run: |
           rm -f memory/genome.json memory/aquarium.html
-          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | grep "born gen=0"
+          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run1.txt
+          grep "born gen=0" /tmp/run1.txt
+          grep "sonar_tx:" /tmp/run1.txt
+          grep "sonar_rosetta:" /tmp/run1.txt
           test -f memory/aquarium.html
           grep "<svg" memory/aquarium.html
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run2.txt
