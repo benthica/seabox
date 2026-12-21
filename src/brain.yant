@@ -152,3 +152,41 @@ pub fn test_observation_seal_deterministic() -> unit {
     let h2: str = seal_observation("metrics.api", 0.12)
     assert(ct_eq(h1, h2))
 }
+
+// Pure helper: parse an integer JSON field with a safe default fallback.
+pub fn parse_json_i64_field(payload: str, key: str, fallback: i64) -> i64 {
+    match json_get(payload, key) {
+        Some(raw) => {
+            match json_parse_i64(raw) {
+                Ok(v) => { return v }
+                Err(_) => { return fallback }
+            }
+        }
+        None => { return fallback }
+    }
+}
+
+// Pure telemetry parser: converts raw JSON log/metrics payload into ChannelMetric.
+// Uses integer basis points (`err_bps`, 10000 = 100%) for exact cross-OS parsing.
+pub fn parse_metric_json(payload: str) -> ChannelMetric {
+    let cpu: i64 = parse_json_i64_field(payload, "cpu_pct", 0)
+    let err_bps: i64 = parse_json_i64_field(payload, "err_bps", 0)
+    let lat: i64 = parse_json_i64_field(payload, "latency_ms", 0)
+    let rps: i64 = parse_json_i64_field(payload, "req_per_sec", 0)
+    return ChannelMetric {
+        cpu_pct: i64_to_f64(cpu),
+        err_rate: i64_to_f64(err_bps) / 10000.0,
+        latency_ms: i64_to_f64(lat),
+        req_per_sec: i64_to_f64(rps),
+    }
+}
+
+pub fn test_parse_metric_json() -> unit {
+    let raw: str = "{\"cpu_pct\":\"60\",\"err_bps\":\"400\",\"latency_ms\":\"310\",\"req_per_sec\":\"1100\"}"
+    let m: ChannelMetric = parse_metric_json(raw)
+    assert(m.cpu_pct == 60.0)
+    assert(m.latency_ms == 310.0)
+    assert(m.req_per_sec == 1100.0)
+    let d: uncertain[SwimmerAction] = decide(m)
+    assert(confidence_of(d) < 0.80)
+}

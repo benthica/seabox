@@ -19,7 +19,7 @@ Inside Seabox, a lightweight ML caretaker called **Swimmer** swims across every 
 | Layer | File | Guarantee |
 | :--- | :--- | :--- |
 | **Pure ML Brain** | [`src/brain.yant`](src/brain.yant) | `uses []` (`pure module` verified by `yant audit`) — deterministic anomaly scoring, `uncertain[SwimmerAction]` confidence gating (`E248`), BLAKE2b-256 observation seals, and `yant prove`-verifiable budget contracts |
-| **Swimmer Patrol** | [`src/main.yant`](src/main.yant) | Declares only `[IO, Clock, AI.Infer("local"), Human.Approve]`; `yant.toml` denies `Proc`, `FS.Write`, and `FFI` |
+| **Swimmer Patrol** | [`src/main.yant`](src/main.yant) | Swims real scoped `FS.Read("./channels/*")` JSON telemetry files + scoped `Net.Https("raw.githubusercontent.com")` remote metrics; `yant.toml` enforces `allow_paths`, `allow_hosts`, and denies `Proc`, `FS.Write`, `FFI` |
 | **Capability Ratchet** | Compiler (`E247`) | After `AI.Infer`, any high-impact mutation sink statically requires `Human.Approve` |
 | **Black-Box Replay** | `yant run --record` / `yant replay` | Every `Clock` and `AI.Infer` boundary is recorded into `.ytrace` and replayed offline at zero API cost |
 

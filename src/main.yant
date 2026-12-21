@@ -72,37 +72,61 @@ pub fn swim_channel(
     }
 }
 
-fn main() -> i64
-    uses [IO, Clock, AI.Infer("local"), Human.Approve]
+// Scoped FS.Read channel: Swimmer may ONLY read files matching `./channels/*`.
+// Any path outside `./channels/*` is rejected statically (E221_CAPABILITY_SCOPE_EXCEEDED).
+pub fn swim_local_channels() -> unit
+    uses [IO, Clock, FS.Read("./channels/*"), AI.Infer("local"), Human.Approve]
 {
-    print("=== Seabox Swimmer Patrol ===")
-
-    // Channel 1: Healthy API metrics
-    let ch1: ChannelMetric = ChannelMetric {
-        cpu_pct: 22.0,
-        err_rate: 0.001,
-        latency_ms: 35.0,
-        req_per_sec: 420.0,
+    match fs_read("./channels/api_metrics.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            print(str_concat("  result: ", swim_channel("fs:metrics.api", m, 0, 50)))
+        }
+        Err(e) => { print(str_concat("  fs_read error (api_metrics): ", e)) }
     }
-    print(str_concat("  result: ", swim_channel("metrics.api", ch1, 0, 50)))
 
-    // Channel 2: Borderline latency spike (confidence < 0.80 -> uncertain[T] escalation)
-    let ch2: ChannelMetric = ChannelMetric {
-        cpu_pct: 60.0,
-        err_rate: 0.04,
-        latency_ms: 310.0,
-        req_per_sec: 1100.0,
+    match fs_read("./channels/auth_gateway.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            print(str_concat("  result: ", swim_channel("fs:auth.gateway", m, 1, 50)))
+        }
+        Err(e) => { print(str_concat("  fs_read error (auth_gateway): ", e)) }
     }
-    print(str_concat("  result: ", swim_channel("auth.gateway", ch2, 1, 50)))
 
-    // Channel 3: Critical overload (escalates with Human.Approve ratchet)
-    let ch3: ChannelMetric = ChannelMetric {
-        cpu_pct: 96.0,
-        err_rate: 0.24,
-        latency_ms: 1350.0,
-        req_per_sec: 4700.0,
+    match fs_read("./channels/storage_node.json") {
+        Ok(raw) => {
+            let m: ChannelMetric = parse_metric_json(raw)
+            print(str_concat("  result: ", swim_channel("fs:storage.node", m, 2, 50)))
+        }
+        Err(e) => { print(str_concat("  fs_read error (storage_node): ", e)) }
     }
-    print(str_concat("  result: ", swim_channel("storage.node", ch3, 2, 50)))
+}
 
+// Scoped Net.Https channel: Swimmer may ONLY fetch from `raw.githubusercontent.com`.
+// Any other host is rejected statically (E221_CAPABILITY_SCOPE_EXCEEDED).
+pub fn swim_https_channel() -> unit
+    uses [IO, Clock, Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+{
+    match http_get("https://raw.githubusercontent.com/yantna/seabox/main/channels/api_metrics.json") {
+        Ok(body) => {
+            if str_contains(body, "cpu_pct") {
+                let m: ChannelMetric = parse_metric_json(body)
+                print(str_concat("  result: ", swim_channel("https:raw.githubusercontent.com", m, 3, 50)))
+            } else {
+                print("  https[raw.githubusercontent.com]: remote channel not yet published (skipped)")
+            }
+        }
+        Err(e) => {
+            print(str_concat("  https[raw.githubusercontent.com] offline/unreachable: ", e))
+        }
+    }
+}
+
+fn main() -> i64
+    uses [IO, Clock, FS.Read("./channels/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+{
+    print("=== Seabox Swimmer Patrol (FS.Read + Net.Https) ===")
+    swim_local_channels()
+    swim_https_channel()
     return 0
 }
