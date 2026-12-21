@@ -7,6 +7,8 @@ import evolve
 import school
 import aquarium
 import sonar
+import ocean
+import consensus
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
@@ -327,10 +329,70 @@ pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str)
     print(str_concat("sonar_rosetta: ", sn_rosetta(gen, code, score_bps, tag)))
 }
 
-fn main() -> i64
-    uses [IO, Clock, Crypto.Rng, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
+// Multi-Pod Herd Immunity: Pod Alpha shares quarantined antibody over Sonar to Pod Beta;
+// Pod Beta immediately blocks the same intruder on its first encounter.
+pub fn run_herd_immunity(gen: i64, antibody_sig: str) -> unit
+    uses [IO, FS.Read("./channels/*")]
 {
-    print("=== Seabox v0.5 — Living Swimmer School (Sonar Dialect) ===")
+    let pod_count: i64 = oc_clamp_pods(2)
+    let alpha: PodNode = oc_share_antibody(oc_new_pod("seabox-pod-alpha", gen), antibody_sig)
+    let mut beta: PodNode = oc_new_pod("seabox-pod-beta", gen)
+    beta = oc_share_antibody(beta, alpha.known_antibody)
+    match fs_read("./channels/intruder_probe.json") {
+        Ok(raw) => {
+            let v: Verdict = scan_payload(raw)
+            if v.infected && oc_check_herd_block(beta, v.signature) {
+                beta = oc_record_herd_block(beta)
+                print(str_concat("HERD_IMMUNITY[", str_concat(beta.name, str_concat("]: instant zero-day block via Sonar antibody (pods=", str_concat(i64_to_str(pod_count), str_concat(" blocks=", str_concat(i64_to_str(beta.herd_blocks), ")")))))))
+            }
+        }
+        Err(e) => {
+            print(str_concat("HERD_IMMUNITY error: ", e))
+        }
+    }
+}
+
+// Multi-Model Consensus: query both "local" and "llama3", judge agreement via `uncertain[str]`,
+// and settle at 0.80 confidence (escalating to Human.Approve on disagreement).
+pub fn run_multi_model_consensus(channel: str) -> unit
+    uses [IO, AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
+{
+    let prompt: str = str_concat("verify remediation plan for channel: ", channel)
+    match ai_infer("local", prompt) {
+        Ok(raw_a) => {
+            let advice_a: str = sanitize_advice(raw_a)
+            match ai_infer("llama3", prompt) {
+                Ok(raw_b) => {
+                    let advice_b: str = sanitize_advice(raw_b)
+                    let verdict: uncertain[str] = cs_judge_consensus(advice_a, advice_b, 0.85)
+                    match settle(verdict, 0.80) {
+                        Some(agreed) => {
+                            print(str_concat("consensus: AGREED -> ", agreed))
+                        }
+                        None => {
+                            if human_approve("consensus_disagreement", str_concat(advice_a, str_concat(" vs ", advice_b))) {
+                                print("consensus: DISAGREED -> escalated (human approved)")
+                            } else {
+                                print("consensus: DISAGREED -> escalated")
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    print(str_concat("consensus: llama3 unavailable: ", e))
+                }
+            }
+        }
+        Err(e) => {
+            print(str_concat("consensus: local unavailable: ", e))
+        }
+    }
+}
+
+fn main() -> i64
+    uses [IO, Clock, Crypto.Rng, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
+{
+    print("=== Seabox v0.6 — Multi-Pod Ocean & Consensus ===")
     let start_g: SwimmerGenome = load_genome()
     let prev_seal: str = genome_seal(start_g)
     let prev_fit: i64 = evaluate_fitness_bps(start_g)
@@ -348,6 +410,8 @@ fn main() -> i64
     let chash: str = chain_hash(entry)
     let final_v: Vitals = tick(born(), storage_anomaly_pct(next_g))
     broadcast_sonar_pulse(next_g.generation, "GUARDIAN_QUARANTINE", 9800, "intruder")
+    run_herd_immunity(next_g.generation, next_g.last_antibody)
+    run_multi_model_consensus("fs:storage.node")
     persist_state(next_g, final_v, cur_fit, chash)
     return 0
 }

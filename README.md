@@ -6,17 +6,17 @@
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
-<h1 align="center">Seabox (<code>v0.5.0</code>)</h1>
+<h1 align="center">Seabox (<code>v0.6.0</code>)</h1>
 
 <p align="center">
-  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Swimmer School + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.6+</code>).</strong>
+  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.6+</code>).</strong>
 </p>
 
-Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes with antibody memory, and renders a live **SVG Aquarium Dashboard**.
+Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, cross-checks remediation advice via **Multi-Model Consensus** (`local` + `llama3` gated by `uncertain[str]`), and renders a live **SVG Aquarium Dashboard**.
 
 ---
 
-## Living Ecosystem Architecture (6 Pure Organs + Aquarium Server)
+## Living Ecosystem Architecture (9 Pure Organs + Aquarium Server)
 
 | Organ | Module | Role & Compiler Guarantee |
 | :--- | :--- | :--- |
@@ -26,40 +26,46 @@ Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, *
 | **4. Multi-Swimmer School** | [`src/school.yant`](src/school.yant) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
 | **5. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
 | **6. Live Aquarium Dashboard** | [`src/aquarium.yant`](src/aquarium.yant) + [`src/serve.yant`](src/serve.yant) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
-| **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) |
+| **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and proves `sn_clamp_bps` |
+| **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.yant`](src/ocean.yant) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
+| **9. Multi-Model Consensus** | [`src/consensus.yant`](src/consensus.yant) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
 
 ---
 
-## Live Output (School, Dream Mode & Hash-Chained Evolution)
+## Live Output (Multi-Pod Ocean, Consensus & Hash-Chained Evolution)
 
 ```text
-=== Run 1 (Fresh Birth -> Dream Consolidation -> Gen 1) ===
-=== Seabox v0.4 — Living Swimmer School & Aquarium ===
+=== Run 1 (Fresh Birth -> Dream Consolidation -> Herd Immunity -> Consensus -> Gen 1) ===
+=== Seabox v0.6 — Multi-Pod Ocean & Consensus ===
 born gen=0
-swim[fs:metrics.api] ts=1797861385246 score=0.09415 school=SCHOOL_HEALTHY
+swim[fs:metrics.api] ts=1797866956000 score=0.09415 school=SCHOOL_HEALTHY
   result: AUTONOMOUS: channel healthy — continue swimming
-swim[fs:auth.gateway] ts=1797861385247 score=0.361774 school=HEALER_ESCALATE
+swim[fs:auth.gateway] ts=1797866956001 score=0.361774 school=HEALER_ESCALATE
   result: UNCERTAIN_ESCALATED: drain node & rotate pool
-swim[fs:storage.node] ts=1797861385247 score=1 school=HEALER_ESCALATE
+swim[fs:storage.node] ts=1797866956001 score=1 school=HEALER_ESCALATE
   result: APPROVED_REMEDIATION: drain node & rotate pool
 IMMUNE[GUARDIAN_QUARANTINE]: quarantined fs:intruder.probe reason=detected marker: ;
 heartbeat tick=0 mood=ALERT energy=85 stress=50 health=72 next_ms=2550
 ...
 dream: consolidated memory fitness_bps=6934
-swim[https:raw.githubusercontent.com] ts=1797861385655 score=0.1403987 school=SCHOOL_HEALTHY
+swim[https:raw.githubusercontent.com] ts=1797866956403 score=0.1403987 school=SCHOOL_HEALTHY
 sonar_tx: #a331.09800.intruder pqc_sig=true peer_ok=true decoy_ok=true
 sonar_rosetta: [gen=1] QUARANTINE score=9800bps tag=intruder
+HERD_IMMUNITY[seabox-pod-beta]: instant zero-day block via Sonar antibody (pods=2 blocks=1)
+consensus: AGREED -> drain node & rotate pool
 memory saved gen=1 seal=fc58a1a7d56059deb874d203d409eb718996ffc32d18cc24e584d4b35720bced chain=603dfce0c997eb09cb933647e4dce16a85c5f7707d8fe124d20c0dddacf4d1c5
 aquarium snapshot saved: ./memory/aquarium.html
 
 === Run 2 (Wakes Gen 1 -> Dream Fitness 7319 -> Scout Auto-Throttles -> Sonar Mutates Gen 2) ===
 woke gen=1 antibodies=3
 ...
-swim[fs:auth.gateway] ts=1797861389562 score=0.550183 school=SCOUT_THROTTLE
+swim[fs:auth.gateway] ts=1797866959562 score=0.550183 school=SCOUT_THROTTLE
   result: AUTONOMOUS: applied rate-limit throttle
 dream: consolidated memory fitness_bps=7319
 sonar_tx: #80c7.09800.intruder pqc_sig=true peer_ok=true decoy_ok=true
 sonar_rosetta: [gen=2] QUARANTINE score=9800bps tag=intruder
+HERD_IMMUNITY[seabox-pod-beta]: instant zero-day block via Sonar antibody (pods=2 blocks=1)
+consensus: AGREED -> drain node & rotate pool
 memory saved gen=2 seal=46622fee21026d6d1a7cad16dfe116fdbbce52b97ba6c0d053811b33f529e1c8 chain=7e493f5f68f3b6f432b0b02976c4aa4d0072339a0437becc22d9337c58e37433
 aquarium snapshot saved: ./memory/aquarium.html
 ```
@@ -68,29 +74,29 @@ aquarium snapshot saved: ./memory/aquarium.html
 
 ## Quick Start
 
-Requires [`yant`](https://github.com/yantna/yant/releases/latest) (`v2.5.1+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
+Requires [`yant`](https://github.com/yantna/yant/releases/latest) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
 # 1. Check manifest policy and live Aquarium HTTP server
 yant check --manifest yant.toml
 yant check src/serve.yant
 
-# 2. Confirm all 6 core organs are 100% pure (zero side effects)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant; do
+# 2. Confirm all 9 core organs are 100% pure (zero side effects)
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant; do
   yant audit "$f"
 done
 
-# 3. Run unit tests across all 6 organs (29 tests total)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant; do
+# 3. Run unit tests across all 9 organs (36 tests total)
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant; do
   yant test --ai "$f"
 done
 
-# 4. Formally emit SMT-LIB2 proof obligations
-yant prove --emit-smt2 src/brain.yant
-yant prove --emit-smt2 src/life.yant
-yant prove --emit-smt2 src/evolve.yant
+# 4. Formally emit 7 SMT-LIB2 proof obligations
+for f in src/brain.yant src/life.yant src/evolve.yant src/sonar.yant src/ocean.yant; do
+  yant prove --emit-smt2 "$f"
+done
 
-# 5. Run live patrol, record trace, replay offline, and inspect ./memory/aquarium.html
+# 5. Run live patrol, record trace, replay offline (RECORD_EQ_REPLAY=True), and inspect ./memory/aquarium.html
 YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record swim.ytrace --manifest yant.toml
 rm -f memory/genome.json memory/aquarium.html
 YANT_AUTO_APPROVE=1 yant replay swim.ytrace --manifest yant.toml

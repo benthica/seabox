@@ -1,0 +1,69 @@
+mod ocean
+
+// Pure multi-pod herd immunity organ (uses [] — zero side effects).
+
+pub struct PodNode {
+    name: str,
+    generation: i64,
+    known_antibody: str,
+    herd_blocks: i64,
+}
+
+// Pure integer pod count clamp [1, 64], formally provable via `yant prove --emit-smt2`.
+pub fn oc_clamp_pods(n: i64) -> i64
+    post (out) => out >= 1 && out <= 64
+{
+    if n < 1 { return 1 }
+    if n > 64 { return 64 }
+    return n
+}
+
+pub fn oc_new_pod(name: str, gen: i64) -> PodNode {
+    return PodNode {
+        name: name,
+        generation: gen,
+        known_antibody: "none",
+        herd_blocks: 0,
+    }
+}
+
+pub fn oc_share_antibody(receiver: PodNode, antibody_sig: str) -> PodNode {
+    return PodNode {
+        name: receiver.name,
+        generation: receiver.generation,
+        known_antibody: antibody_sig,
+        herd_blocks: receiver.herd_blocks,
+    }
+}
+
+pub fn oc_check_herd_block(pod: PodNode, incoming_sig: str) -> bool {
+    return ct_eq(pod.known_antibody, incoming_sig)
+}
+
+pub fn oc_record_herd_block(pod: PodNode) -> PodNode {
+    return PodNode {
+        name: pod.name,
+        generation: pod.generation,
+        known_antibody: pod.known_antibody,
+        herd_blocks: pod.herd_blocks + 1,
+    }
+}
+
+pub fn test_oc_clamp_pods() -> unit {
+    assert(oc_clamp_pods(-5) == 1)
+    assert(oc_clamp_pods(0) == 1)
+    assert(oc_clamp_pods(8) == 8)
+    assert(oc_clamp_pods(128) == 64)
+}
+
+pub fn test_oc_herd_immunity_blocks_zero_day() -> unit {
+    let beta0: PodNode = oc_new_pod("seabox-pod-beta", 1)
+    let sig: str = "deadbeef-antibody-sig"
+    assert(!oc_check_herd_block(beta0, sig))
+    let beta1: PodNode = oc_share_antibody(beta0, sig)
+    assert(oc_check_herd_block(beta1, sig))
+    assert(!oc_check_herd_block(beta1, "other-sig"))
+    let beta2: PodNode = oc_record_herd_block(beta1)
+    assert(beta2.herd_blocks == 1)
+    assert_str_eq(beta2.name, "seabox-pod-beta")
+}

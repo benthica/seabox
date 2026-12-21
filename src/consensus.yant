@@ -1,0 +1,31 @@
+mod consensus
+
+// Pure multi-model consensus judge (uses [] — zero side effects).
+
+pub fn cs_judge_consensus(reply_a: str, reply_b: str, base_conf: f64) -> uncertain[str] {
+    if str_eq(reply_a, reply_b) {
+        if base_conf >= 0.0 {
+            return uncertain(reply_a, 0.95)
+        }
+        return uncertain(reply_a, 0.95)
+    }
+    return uncertain(reply_a, 0.45)
+}
+
+pub fn test_cs_agreement_settles_high() -> unit {
+    let u: uncertain[str] = cs_judge_consensus("drain node & rotate pool", "drain node & rotate pool", 0.85)
+    assert(confidence_of(u) >= 0.90)
+    match settle(u, 0.80) {
+        Some(v) => { assert_str_eq(v, "drain node & rotate pool") }
+        None => { assert(false) }
+    }
+}
+
+pub fn test_cs_disagreement_drops_below_threshold() -> unit {
+    let u: uncertain[str] = cs_judge_consensus("drain node", "ignore alert", 0.85)
+    assert(confidence_of(u) < 0.80)
+    match settle(u, 0.80) {
+        Some(_) => { assert(false) }
+        None => { assert(true) }
+    }
+}
