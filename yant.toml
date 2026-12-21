@@ -1,11 +1,11 @@
 [package]
 name = "seabox"
-version = "0.2.0"
+version = "0.3.0"
 entry = "src/main.yant"
 
 [policy]
-deny = ["Proc", "FS.Write", "FFI"]
-allow_paths = ["./channels/"]
+deny = ["Proc", "FFI"]
+allow_paths = ["./channels/", "./memory/"]
 allow_hosts = ["raw.githubusercontent.com"]
 
 [ai]

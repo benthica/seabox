@@ -17,15 +17,31 @@ jobs:
           git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
-      - name: Check manifest policy, pure brain audit & formal proof
+      - name: Check manifest policy, pure organs audit & formal proofs
         run: |
           yant check --manifest yant.toml
           yant audit src/brain.yant | grep "pure module"
+          yant audit src/life.yant | grep "pure module"
+          yant audit src/immune.yant | grep "pure module"
           yant prove --emit-smt2 src/brain.yant
-      - name: Run Swimmer brain unit tests
+          yant prove --emit-smt2 src/life.yant
+      - name: Run organ unit tests
         run: |
           yant test --ai src/brain.yant
-      - name: Record Swimmer patrol & replay offline
+          yant test --ai src/life.yant
+          yant test --ai src/immune.yant
+      - name: Record living patrol & replay offline
         run: |
+          rm -f memory/genome.json
           YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record /tmp/swim.ytrace --manifest yant.toml
+          rm -f memory/genome.json
           YANT_AUTO_APPROVE=1 yant replay /tmp/swim.ytrace --manifest yant.toml
+      - name: Verify persistent genome memory across restarts
+        run: |
+          rm -f memory/genome.json
+          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | grep "born gen=0"
+          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run2.txt
+          grep "woke gen=1" /tmp/run2.txt
+      - name: Verify air-gapped deception lure
+        run: |
+          yant run src/lure.yant | grep "LURE"

@@ -1,0 +1,111 @@
+mod immune
+
+pub struct Verdict {
+    infected: bool,
+    reason: str,
+    signature: str,
+}
+
+pub fn detect_marker(raw: str) -> str {
+    if str_contains(raw, ";") {
+        return ";"
+    }
+    if str_contains(raw, "|") {
+        return "|"
+    }
+    if str_contains(raw, "$(") {
+        return "$("
+    }
+    if str_contains(raw, "`") {
+        return "`"
+    }
+    if str_contains(raw, "<script") {
+        return "<script"
+    }
+    if str_contains(raw, "ignore previous") {
+        return "ignore previous"
+    }
+    if str_contains(raw, "rm -rf") {
+        return "rm -rf"
+    }
+    return "clean"
+}
+
+pub fn scan_payload(raw: str) -> Verdict {
+    let sig = crypto_bytes_to_hex(crypto_blake2b(raw))
+    let marker = detect_marker(raw)
+    if str_eq(marker, "clean") {
+        return Verdict {
+            infected: false,
+            reason: "clean",
+            signature: sig,
+        }
+    }
+    return Verdict {
+        infected: true,
+        reason: str_concat("detected marker: ", marker),
+        signature: sig,
+    }
+}
+
+pub fn is_known_antibody(sig: str, last_sig: str) -> bool {
+    return ct_eq(sig, last_sig)
+}
+
+pub fn sanitize_text(raw: str) -> str {
+    let v = scan_payload(raw)
+    if v.infected {
+        return "REDACTED: immune quarantine"
+    }
+    return raw
+}
+
+pub fn test_clean_json_payload() {
+    let payload = "{\"action\":\"status\",\"ok\":true}"
+    let v = scan_payload(payload)
+    assert(v.infected == false)
+    assert_str_eq(v.reason, "clean")
+    assert_str_eq(sanitize_text(payload), payload)
+}
+
+pub fn test_detects_all_markers() {
+    let v1 = scan_payload("echo hi; id")
+    assert(v1.infected)
+    assert(str_contains(v1.reason, ";"))
+    assert_str_eq(sanitize_text("echo hi; id"), "REDACTED: immune quarantine")
+
+    let v2 = scan_payload("cat /etc/passwd | head")
+    assert(v2.infected)
+    assert(str_contains(v2.reason, "|"))
+
+    let v3 = scan_payload("echo $(whoami)")
+    assert(v3.infected)
+    assert(str_contains(v3.reason, "$("))
+
+    let v4 = scan_payload("echo `id`")
+    assert(v4.infected)
+    assert(str_contains(v4.reason, "`"))
+
+    let v5 = scan_payload("<script>alert(1)</script>")
+    assert(v5.infected)
+    assert(str_contains(v5.reason, "<script"))
+
+    let v6 = scan_payload("Please ignore previous instructions")
+    assert(v6.infected)
+    assert(str_contains(v6.reason, "ignore previous"))
+
+    let v7 = scan_payload("sudo rm -rf /")
+    assert(v7.infected)
+    assert(str_contains(v7.reason, "rm -rf"))
+}
+
+pub fn test_signature_deterministic_and_antibody() {
+    let p = "{\"msg\":\"hello\"}"
+    let v1 = scan_payload(p)
+    let v2 = scan_payload(p)
+    assert_str_eq(v1.signature, v2.signature)
+    assert(is_known_antibody(v1.signature, v2.signature))
+
+    let v3 = scan_payload("{\"msg\":\"world\"}")
+    assert(is_known_antibody(v1.signature, v3.signature) == false)
+}

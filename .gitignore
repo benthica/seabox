@@ -2,3 +2,4 @@
 *.exe
 target/
 .yant-cache/
+memory/genome.json

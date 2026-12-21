@@ -1,0 +1,151 @@
+mod life
+
+pub struct Vitals {
+    energy: i64,
+    stress: i64,
+    health: i64,
+    age_ticks: i64,
+}
+
+pub fn born() -> Vitals {
+    return Vitals {
+        energy: 100,
+        stress: 0,
+        health: 100,
+        age_ticks: 0,
+    }
+}
+
+pub fn clamp_pct(v: i64) -> i64
+    post (out) => out >= 0 && out <= 100
+{
+    if v < 0 {
+        return 0
+    }
+    if v > 100 {
+        return 100
+    }
+    return v
+}
+
+pub fn interval_from_stress(stress: i64) -> i64
+    pre stress >= 0 && stress <= 100
+    post (out) => out >= 100 && out <= 5000
+{
+    return 5000 - stress * 49
+}
+
+pub fn tick(v: Vitals, anomaly_pct: i64) -> Vitals
+    pre anomaly_pct >= 0 && anomaly_pct <= 100
+    post (out) => out.age_ticks == v.age_ticks + 1
+{
+    let energy = clamp_pct(v.energy - 5 - anomaly_pct / 10)
+    let stress = clamp_pct((v.stress * 7) / 10 + anomaly_pct / 2)
+    let health = clamp_pct(100 - stress / 2 - (100 - energy) / 4)
+    return Vitals {
+        energy: energy,
+        stress: stress,
+        health: health,
+        age_ticks: v.age_ticks + 1,
+    }
+}
+
+pub fn rest(v: Vitals) -> Vitals {
+    let energy = clamp_pct(v.energy + 20)
+    let stress = clamp_pct(v.stress - 10)
+    let health = clamp_pct(100 - stress / 2 - (100 - energy) / 4)
+    return Vitals {
+        energy: energy,
+        stress: stress,
+        health: health,
+        age_ticks: v.age_ticks,
+    }
+}
+
+pub fn should_rest(v: Vitals) -> bool {
+    return v.energy < 30
+}
+
+pub fn heartbeat_interval_ms(v: Vitals) -> i64 {
+    return interval_from_stress(clamp_pct(v.stress))
+}
+
+pub fn mood(v: Vitals) -> str {
+    if v.energy < 30 {
+        return "EXHAUSTED"
+    }
+    if v.stress >= 60 {
+        return "STRESSED"
+    }
+    if v.stress >= 25 {
+        return "ALERT"
+    }
+    return "CALM"
+}
+
+fn test_born() {
+    let v = born()
+    assert(v.energy == 100)
+    assert(v.stress == 0)
+    assert(v.health == 100)
+    assert(v.age_ticks == 0)
+    assert(!should_rest(v))
+    assert_str_eq(mood(v), "CALM")
+}
+
+fn test_tick_bounds_and_age() {
+    let mut v = born()
+    v = tick(v, 0)
+    assert(v.age_ticks == 1)
+    assert(v.energy == 95)
+    assert(v.stress == 0)
+    assert(v.health == 99)
+
+    let low_v = Vitals { energy: 2, stress: 95, health: 50, age_ticks: 10 }
+    let next_v = tick(low_v, 100)
+    assert(next_v.age_ticks == 11)
+    assert(next_v.energy == 0)
+    assert(next_v.stress == 100)
+    assert(next_v.health == 25)
+    assert(should_rest(next_v))
+}
+
+fn test_stress_interval_speed() {
+    let calm_v = Vitals { energy: 100, stress: 0, health: 100, age_ticks: 0 }
+    let alert_v = Vitals { energy: 80, stress: 30, health: 80, age_ticks: 1 }
+    let stressed_v = Vitals { energy: 80, stress: 100, health: 50, age_ticks: 2 }
+
+    let calm_ms = heartbeat_interval_ms(calm_v)
+    let alert_ms = heartbeat_interval_ms(alert_v)
+    let stressed_ms = heartbeat_interval_ms(stressed_v)
+
+    assert(calm_ms == 5000)
+    assert(alert_ms == 3530)
+    assert(stressed_ms == 100)
+    assert(stressed_ms < alert_ms)
+    assert(alert_ms < calm_ms)
+}
+
+fn test_rest_and_recovery() {
+    let tired = Vitals { energy: 20, stress: 50, health: 55, age_ticks: 5 }
+    assert(should_rest(tired))
+    let rested = rest(tired)
+    assert(rested.energy == 40)
+    assert(rested.stress == 40)
+    assert(rested.health == 65)
+    assert(rested.age_ticks == 5)
+    assert(!should_rest(rested))
+
+    let capped = rest(Vitals { energy: 95, stress: 5, health: 90, age_ticks: 7 })
+    assert(capped.energy == 100)
+    assert(capped.stress == 0)
+    assert(capped.health == 100)
+    assert(capped.age_ticks == 7)
+}
+
+fn test_mood_transitions() {
+    assert_str_eq(mood(Vitals { energy: 29, stress: 90, health: 20, age_ticks: 1 }), "EXHAUSTED")
+    assert_str_eq(mood(Vitals { energy: 30, stress: 60, health: 50, age_ticks: 1 }), "STRESSED")
+    assert_str_eq(mood(Vitals { energy: 50, stress: 25, health: 75, age_ticks: 1 }), "ALERT")
+    assert_str_eq(mood(Vitals { energy: 50, stress: 24, health: 75, age_ticks: 1 }), "CALM")
+}

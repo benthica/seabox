@@ -1,1 +1,1 @@
-{"channel":"metrics.api","cpu_pct":"22","err_bps":"10","latency_ms":"35","req_per_sec":"420"}
+{"channel":"metrics.api","cpu_pct":"22","err_bps":"10","latency_ms":"35","req_per_sec":"420","incident":"0"}
