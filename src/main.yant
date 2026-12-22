@@ -6,7 +6,7 @@ import immune
 import evolve
 import school
 import aquarium
-import sonar
+import sonar_bridge
 import ocean
 import consensus
 import healer
@@ -83,6 +83,7 @@ pub fn swim_channel_g(
 
     print(str_concat("swim[", str_concat(channel, str_concat("] ts=", str_concat(i64_to_str(ts), str_concat(" score=", str_concat(f64_to_str(score), str_concat(" school=", rep.consensus))))))))
     print(str_concat("  seal: ", seal))
+    print(str_concat("  ", risk_report(g, m)))
 
     match settle(decision, 0.80) {
         Some(act) => {
@@ -288,20 +289,20 @@ fn bool_word(b: bool) -> str {
 pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str) -> unit
     uses [IO, Crypto.Rng]
 {
-    let code: i64 = sn_consensus_to_code(consensus)
-    let pulse: str = sn_encode(gen, "seabox-pod-alpha", code, score_bps, tag)
+    let code: i64 = sb_consensus_to_code(consensus)
+    let pulse: str = sb_encode(gen, "seabox-pod-alpha", code, score_bps, tag)
 
     let sender_kp: str = pqc_kem_keygen()
     let receiver_kp: str = pqc_kem_keygen()
     let outsider_kp: str = pqc_kem_keygen()
-    let sender_pk: str = sn_split_pk(sender_kp)
-    let sender_sk: str = sn_split_sk(sender_kp)
-    let receiver_pk: str = sn_split_pk(receiver_kp)
-    let receiver_sk: str = sn_split_sk(receiver_kp)
-    let outsider_sk: str = sn_split_sk(outsider_kp)
+    let sender_pk: str = sb_split_pk(sender_kp)
+    let sender_sk: str = sb_split_sk(sender_kp)
+    let receiver_pk: str = sb_split_pk(receiver_kp)
+    let receiver_sk: str = sb_split_sk(receiver_kp)
+    let outsider_sk: str = sb_split_sk(outsider_kp)
 
     let enc: str = pqc_kem_encap(receiver_pk)
-    let ct_hex: str = sn_split_ct(enc)
+    let ct_hex: str = sb_split_ct(enc)
     let nonce: bytes[24] = csprng_bytes()
 
     let mut sig_ok: bool = false
@@ -314,7 +315,7 @@ pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str)
             let sig_hex: str = pqc_sign(sender_sk, honey_ct)
             sig_ok = pqc_verify(sender_pk, honey_ct, sig_hex)
             let peer_pulse: str = honey_decrypt(pod_secret, nonce, honey_ct, "~0000.00120.")
-            peer_ok = sn_verify_pulse(peer_pulse, gen, "seabox-pod-alpha", code)
+            peer_ok = sb_verify(peer_pulse, gen, "seabox-pod-alpha", code)
 
             match pqc_kem_decap(outsider_sk, ct_hex) {
                 Ok(wrong_secret) => {
@@ -328,7 +329,7 @@ pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str)
     }
 
     print(str_concat("sonar_tx: ", str_concat(pulse, str_concat(" pqc_sig=", str_concat(bool_word(sig_ok), str_concat(" peer_ok=", str_concat(bool_word(peer_ok), str_concat(" decoy_ok=", bool_word(decoy_ok)))))))))
-    print(str_concat("sonar_rosetta: ", sn_rosetta(gen, code, score_bps, tag)))
+    print(str_concat("sonar_rosetta: ", sb_rosetta(gen, code, score_bps, tag)))
 }
 
 // Multi-Pod Herd Immunity: Pod Alpha shares quarantined antibody over Sonar to Pod Beta;

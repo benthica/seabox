@@ -4,3 +4,6 @@ target/
 .yant-cache/
 memory/genome.json
 memory/aquarium.html
+.yant/
+memory/pod_*.key
+memory/pod_*.herd

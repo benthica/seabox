@@ -5,6 +5,7 @@ import life
 import websocket
 import daemon
 import sonar
+import sonar_bridge
 import sonar_wire
 import pod
 
@@ -95,7 +96,7 @@ pub fn handle_sonar_packet(cfd: i64, body: str, ident: PodIdentity) -> unit
                     let signed_msg: str = sw_signed_msg(env.gen, env.code, env.honey_ct)
                     let sig_ok: bool = pqc_verify(env.sig_pk, signed_msg, env.sig)
                     let sample: str = honey_decrypt(key, nonce, env.honey_ct, sw_decoy_prefix())
-                    let pulse_ok: bool = sig_ok && sn_verify_pulse(sample, env.gen, env.sender, env.code)
+                    let pulse_ok: bool = sig_ok && sb_verify(sample, env.gen, env.sender, env.code)
                     if pulse_ok {
                         let antibody: str = sw_antibody(sample)
                         let blocked: bool = pod_herd_apply(ident.name, antibody)
