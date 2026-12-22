@@ -10,7 +10,7 @@ import sonar_wire
 import pod
 
 pub fn serve_arg_i64(flag: str, fallback: i64) -> i64
-    uses [Env]
+    uses [CLI]
 {
     let n: i64 = args_len()
     let mut found: i64 = fallback
@@ -42,7 +42,7 @@ pub fn serve_arg_i64(flag: str, fallback: i64) -> i64
 }
 
 pub fn serve_arg_str(flag: str, fallback: str) -> str
-    uses [Env]
+    uses [CLI]
 {
     let n: i64 = args_len()
     let mut found: str = fallback
@@ -271,7 +271,7 @@ pub fn serve_live(port: i64, max_conns: i64, max_frames: i64, ident: PodIdentity
 }
 
 fn main() -> i64
-    uses [IO, Net.Listen, Clock, Env, FS.Read, FS.Write, Crypto.Rng]
+    uses [IO, Net.Listen, Clock, CLI, FS.Read, FS.Write, Crypto.Rng]
 {
     let port: i64 = serve_arg_i64("--port", 8787)
     let max_conns: i64 = serve_arg_i64("--max-conns", 0)
