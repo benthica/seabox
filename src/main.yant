@@ -10,6 +10,7 @@ import sonar
 import ocean
 import consensus
 import healer
+import daemon
 
 // Validate AI diagnostic note before printing/acting (eliminates untrusted[str] sink)
 pub fn sanitize_advice(raw: untrusted[str]) -> str {
@@ -400,21 +401,215 @@ pub fn run_self_healing_playbook(target: str, action: str, pre_stress: i64, post
     print(str_concat("HEALER[", str_concat(target, str_concat("]: ", str_concat(outcome.status, str_concat(" action=", str_concat(outcome.action, str_concat(" delta_stress=", i64_to_str(outcome.delta_stress)))))))))
 }
 
-fn main() -> i64
-    uses [IO, Clock, Crypto.Rng, FS.Read("./channels/*"), FS.Read("./memory/*"), FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
+pub struct DaemonScan {
+    genome: SwimmerGenome,
+    channels: i64,
+    quarantined: i64,
+}
+
+pub fn da_read_text(path: str) -> str
+    uses [FS.Read]
 {
-    print("=== Seabox v0.7 — Verifiable Self-Healing Playbooks ===")
+    let raw: str = match fs_read(path) { Ok(v) => v, Err(_) => "" }
+    return raw
+}
+
+pub fn daemon_scan_channels(g: SwimmerGenome, step: i64) -> DaemonScan
+    uses [FS.Read]
+{
+    let mut cur: SwimmerGenome = g
+    let mut channels: i64 = 0
+    let mut quarantined: i64 = 0
+    match fs_list_dir("./channels/") {
+        Ok(listing) => {
+            let n: i64 = str_len(listing)
+            let mut pos: i64 = 0
+            while pos < n {
+                let remain: str = str_slice(listing, pos, n)
+                let nl: i64 = da_find_newline(remain)
+                let mut end: i64 = n
+                let mut next: i64 = n
+                if nl >= 0 {
+                    end = pos + nl
+                    next = end + 1
+                }
+                let name: str = str_slice(listing, pos, end)
+                if da_is_channel_file(name) {
+                    let base: str = "./channels/"
+                    let path: str = str_concat(base, name)
+                    let raw: str = da_read_text(path)
+                    if str_len(raw) > 0 {
+                        channels = channels + 1
+                        let marker: str = detect_marker(raw)
+                        if !str_eq(marker, "clean") {
+                            quarantined = quarantined + 1
+                        } else {
+                            let cpu: i64 = da_json_field_i64(raw, "cpu_pct", 0)
+                            let err_bps: i64 = da_json_field_i64(raw, "err_bps", 0)
+                            let lat: i64 = da_json_field_i64(raw, "latency_ms", 0)
+                            let rps: i64 = da_json_field_i64(raw, "req_per_sec", 0)
+                            let incident: bool = da_json_field_i64(raw, "incident", 0) == 1
+                            let m: ChannelMetric = ChannelMetric { cpu_pct: i64_to_f64(cpu), err_rate: i64_to_f64(err_bps) / 10000.0, latency_ms: i64_to_f64(lat), req_per_sec: i64_to_f64(rps) }
+                            cur = learn(cur, m, incident, 1500)
+                        }
+                    }
+                }
+                pos = next
+            }
+        }
+        Err(_) => {
+        }
+    }
+    return DaemonScan { genome: cur, channels: channels, quarantined: quarantined }
+}
+
+pub fn daemon_log_banner(max_ticks: i64, interval_ms: i64)
+    uses [IO]
+{
+    let a: str = "daemon: watching ./channels/ via fs_list_dir interval_ms="
+    let b: str = i64_to_str(interval_ms)
+    let c: str = str_concat(a, b)
+    let d: str = " max_ticks="
+    let e: str = str_concat(c, d)
+    let f: str = i64_to_str(max_ticks)
+    let g: str = str_concat(e, f)
+    print(g)
+}
+
+pub fn daemon_log_tick(tick: i64, channels: i64, quarantined: i64, v: Vitals)
+    uses [IO]
+{
+    let a: str = "daemon tick="
+    let b: str = i64_to_str(tick)
+    let c: str = str_concat(a, b)
+    let d: str = " channels="
+    let e: str = str_concat(c, d)
+    let f: str = i64_to_str(channels)
+    let g: str = str_concat(e, f)
+    let h: str = " quarantined="
+    let i: str = str_concat(g, h)
+    let j: str = i64_to_str(quarantined)
+    let k: str = str_concat(i, j)
+    let l: str = " mood="
+    let m: str = str_concat(k, l)
+    let mo: str = mood(v)
+    let n: str = str_concat(m, mo)
+    let o: str = " energy="
+    let p: str = str_concat(n, o)
+    let q: str = i64_to_str(v.energy)
+    let r: str = str_concat(p, q)
+    let s: str = " stress="
+    let t: str = str_concat(r, s)
+    let u: str = i64_to_str(v.stress)
+    let w: str = str_concat(t, u)
+    let x: str = " health="
+    let y: str = str_concat(w, x)
+    let z: str = i64_to_str(v.health)
+    let line: str = str_concat(y, z)
+    print(line)
+}
+
+pub fn run_daemon(start_g: SwimmerGenome, max_ticks: i64, interval_ms: i64) -> SwimmerGenome
+    uses [IO, Clock, FS.Read]
+{
+    signal_trap_int()
+    let mut cur: SwimmerGenome = start_g
+    let mut v: Vitals = born()
+    let mut t: i64 = 0
+    let eff: i64 = da_effective_interval(interval_ms)
+    while da_should_continue(t, max_ticks, signal_interrupted()) {
+        let scan: DaemonScan = daemon_scan_channels(cur, t)
+        cur = scan.genome
+        v = tick(v, 0)
+        daemon_log_tick(t, scan.channels, scan.quarantined, v)
+        t = t + 1
+        if da_should_continue(t, max_ticks, signal_interrupted()) {
+            sleep_ms(eff)
+        }
+    }
+    print("daemon: graceful shutdown")
+    return cur
+}
+
+pub fn daemon_entry(max_ticks: i64, interval_ms: i64, leak_check: bool) -> i64
+    uses [IO, Clock, FS.Read]
+{
+    print("=== Seabox v0.8 — 24/7 Daemon ===")
+    daemon_log_banner(max_ticks, interval_ms)
+    let start_g: SwimmerGenome = default_genome()
+    let _end_g: SwimmerGenome = run_daemon(start_g, max_ticks, interval_ms)
+    if leak_check {
+        let live: i64 = str_rc_live()
+        let p1: str = "daemon_rc_live="
+        let p2: str = i64_to_str(live)
+        let p3: str = str_concat(p1, p2)
+        print(p3)
+        if live != 0 {
+            return 2
+        }
+    }
+    return 0
+}
+
+fn main() -> i64
+    uses [IO, Clock, Env, Crypto.Rng, FS.Read, FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
+{
+    let arg_count: i64 = args_len()
+    let mut daemon_mode: bool = false
+    let mut leak_check: bool = false
+    let mut max_ticks: i64 = 0
+    let mut interval_ms: i64 = 5000
+    let mut ai: i64 = 1
+    while ai < arg_count {
+        match args_get(ai) {
+            Some(a) => {
+                if str_eq(a, "--daemon") {
+                    daemon_mode = true
+                }
+                if str_eq(a, "--leak-check") {
+                    leak_check = true
+                }
+                if str_eq(a, "--ticks") && ai + 1 < arg_count {
+                    match args_get(ai + 1) {
+                        Some(v) => max_ticks = da_parse_i64(v),
+                        None => {
+                        }
+                    }
+                }
+                if str_eq(a, "--interval") && ai + 1 < arg_count {
+                    match args_get(ai + 1) {
+                        Some(v) => interval_ms = da_parse_i64(v),
+                        None => {
+                        }
+                    }
+                }
+                if str_starts_with(a, "--ticks=") {
+                    let raw_v: str = str_slice(a, 8, str_len(a))
+                    max_ticks = da_parse_i64(raw_v)
+                }
+                if str_starts_with(a, "--interval=") {
+                    let raw_i: str = str_slice(a, 11, str_len(a))
+                    interval_ms = da_parse_i64(raw_i)
+                }
+            }
+            None => {
+            }
+        }
+        ai = ai + 1
+    }
+    if daemon_mode {
+        return daemon_entry(max_ticks, interval_ms, leak_check)
+    }
+    print("=== Seabox v0.8 — Daemon + Live Aquarium ===")
     let start_g: SwimmerGenome = load_genome()
     let prev_seal: str = genome_seal(start_g)
     let prev_fit: i64 = evaluate_fitness_bps(start_g)
-
     let mut evolved_g: SwimmerGenome = live_patrol(start_g)
     let cur_fit: i64 = evaluate_fitness_bps(evolved_g)
     if should_rollback(prev_fit, cur_fit) {
         print("evolve: fitness regression detected — rolling back to previous genome")
         evolved_g = start_g
     }
-
     let next_g: SwimmerGenome = next_generation(evolved_g)
     let cur_seal: str = genome_seal(next_g)
     let entry: GenomeChainEntry = chain_link(prev_seal, cur_seal, next_g.generation, cur_fit)

@@ -17,7 +17,7 @@ jobs:
           git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
-      - name: Check manifest policy, 10 pure organs audit & 8 formal SMT-LIB2 proofs
+      - name: Check manifest policy, pure organs audit & formal SMT-LIB2 proofs
         run: |
           yant check --manifest yant.toml
           yant check src/serve.yant
@@ -31,13 +31,16 @@ jobs:
           yant audit src/ocean.yant | grep "pure module"
           yant audit src/consensus.yant | grep "pure module"
           yant audit src/healer.yant | grep "pure module"
+          yant audit src/daemon.yant | grep "pure module"
+          yant audit src/websocket.yant | grep "pure module"
           yant prove --emit-smt2 src/brain.yant
           yant prove --emit-smt2 src/life.yant
           yant prove --emit-smt2 src/evolve.yant
           yant prove --emit-smt2 src/sonar.yant
           yant prove --emit-smt2 src/ocean.yant
           yant prove --emit-smt2 src/healer.yant
-      - name: Run organ unit tests (39 tests across 10 pure organs)
+          yant prove --emit-smt2 src/daemon.yant
+      - name: Run organ unit tests (48 tests across 12 pure organs)
         run: |
           yant test --ai src/brain.yant
           yant test --ai src/life.yant
@@ -49,6 +52,13 @@ jobs:
           yant test --ai src/ocean.yant
           yant test --ai src/consensus.yant
           yant test --ai src/healer.yant
+          yant test --ai src/daemon.yant
+          yant test --ai src/websocket.yant
+      - name: Verify daemon channel discovery and zero live RC strings
+        run: |
+          yant run --manifest yant.toml src/main.yant -- --daemon --ticks 3 --interval 10 --leak-check | tee /tmp/daemon.txt
+          grep "channels=4" /tmp/daemon.txt
+          grep "daemon_rc_live=0" /tmp/daemon.txt
       - name: Record living patrol & verify bit-identical offline replay (RECORD_EQ_REPLAY)
         run: |
           rm -f memory/genome.json memory/aquarium.html
@@ -77,3 +87,43 @@ jobs:
       - name: Verify air-gapped deception lure
         run: |
           yant run src/lure.yant | grep "LURE"
+      - name: Smoke-test live Aquarium HTTP and WebSocket
+        run: |
+          yant run src/serve.yant -- --port 8787 --max-conns 3 --max-frames 2 > /tmp/aquarium-server.txt 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/status >/tmp/aquarium-status.json; then break; fi
+            sleep 1
+          done
+          grep '"generation"' /tmp/aquarium-status.json
+          curl -fsS http://127.0.0.1:8787/ | grep 'LIVE WebSocket'
+          python3 - <<'PY'
+          import base64, json, os, socket, struct
+          s = socket.create_connection(("127.0.0.1", 8787), timeout=5)
+          key = base64.b64encode(os.urandom(16)).decode()
+          s.sendall((f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:8787\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+          data = b""
+          while b"\r\n\r\n" not in data:
+              data += s.recv(4096)
+          head, data = data.split(b"\r\n\r\n", 1)
+          assert b"101 Switching Protocols" in head, head
+          for _ in range(2):
+              while len(data) < 2:
+                  data += s.recv(4096)
+              size = data[1] & 0x7f
+              offset = 2
+              if size == 126:
+                  while len(data) < 4:
+                      data += s.recv(4096)
+                  size = struct.unpack(">H", data[2:4])[0]
+                  offset = 4
+              while len(data) < offset + size:
+                  data += s.recv(4096)
+              payload = data[offset:offset + size]
+              data = data[offset + size:]
+              json.loads(payload.decode().strip())
+          s.close()
+          print("WEBSOCKET_HANDSHAKE_AND_2_FRAMES=True")
+          PY
+          wait "$server_pid"

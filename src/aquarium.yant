@@ -73,7 +73,8 @@ pub fn render_dashboard_html(gen: i64, mood: str, energy: i64, stress: i64, heal
     let bars: str = aq_cat3(aq_render_bar("Energy", energy, 108, "#2DD4BF"), aq_render_bar("Stress", stress, 140, "#F59E0B"), aq_render_bar("Health", health, 172, "#38BDF8"))
     let stats: str = aq_cat4("<rect x=\"420\" y=\"104\" width=\"304\" height=\"92\" rx=\"8\" fill=\"#122A3E\" stroke=\"#1E3A54\"/>", aq_cat3("<text x=\"440\" y=\"136\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Antibodies: <tspan fill=\"#F8FAFC\">", ab_str, "</tspan></text>"), aq_cat3("<text x=\"440\" y=\"168\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Fitness: <tspan fill=\"#2DD4BF\">", fit_str, " bps</tspan></text>"), "")
     let tank_and_waves: str = aq_cat4("<rect x=\"36\" y=\"222\" width=\"688\" height=\"138\" rx=\"8\" fill=\"#091724\" stroke=\"#1E3A54\"/>", "<text x=\"52\" y=\"246\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">ABYSSAL PIXEL-WAVE &amp; ECG PULSE</text>", "<polyline fill=\"none\" stroke=\"#1D4ED8\" stroke-width=\"3\" points=\"44,284 72,284 72,272 108,272 108,284 144,284 144,272 180,272 180,284 216,284 216,272 252,272 252,284 288,284 288,272 324,272 324,284 360,284 360,272 396,272 396,284 432,284 432,272 468,272 468,284 504,284 504,272 540,272 540,284 576,284 576,272 612,272 612,284 648,284 648,272 684,272 684,284 716,284\"/>", "<polyline fill=\"none\" stroke=\"#2DD4BF\" stroke-width=\"2.5\" points=\"44,326 140,326 164,326 176,302 190,346 206,286 222,338 236,326 360,326 384,326 396,304 410,344 426,290 442,336 456,326 580,326 604,326 616,304 630,344 646,290 662,336 676,326 716,326\"/>")
-    let footer: str = aq_cat4("<text x=\"36\" y=\"392\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">BLAKE2b-256 GENOME SEAL</text>", aq_cat3("<text x=\"36\" y=\"414\" fill=\"#CBD5E1\" font-size=\"12\" font-family=\"monospace\">", seal, "</text>"), "</svg></div></body></html>", "")
+    let live_tail: str = str_concat("</svg><div id=\"live-status\" style=\"margin-top:10px;color:#7DD3FC;font-family:monospace;font-size:12px\">LIVE WebSocket: connecting...</div></div><script>", str_concat("(function(){var el=document.getElementById('live-status');function connect(){try{var proto=location.protocol==='https:'?'wss://':'ws://';var ws=new WebSocket(proto+location.host+'/ws');ws.onmessage=function(ev){try{var s=JSON.parse(ev.data);if(el){el.textContent='LIVE gen='+s.generation+' mood='+s.mood+' energy='+s.energy+'% stress='+s.stress+'% health='+s.health+'%';}}catch(e){}};ws.onclose=function(){if(el){el.textContent='LIVE WebSocket: reconnecting...';}setTimeout(connect,1500);};}catch(e){}}if(location.protocol==='http:'||location.protocol==='https:'){connect();}})();", "</script></body></html>"))
+    let footer: str = aq_cat4("<text x=\"36\" y=\"392\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">BLAKE2b-256 GENOME SEAL</text>", aq_cat3("<text x=\"36\" y=\"414\" fill=\"#CBD5E1\" font-size=\"12\" font-family=\"monospace\">", seal, "</text>"), live_tail, "")
     let part_a: str = aq_cat4(head, style, body_open, bg)
     let part_b: str = aq_cat4(gen_and_mood, bars, stats, tank_and_waves)
     return aq_cat3(part_a, part_b, footer)
@@ -106,4 +107,7 @@ pub fn test_render_dashboard_html_contains_svg_and_vitals() {
     assert(str_contains(html, "8150 bps"))
     assert(str_contains(html, "blake2b-deadbeef"))
     assert(str_contains(html, "<polyline"))
+    assert(str_contains(html, "LIVE WebSocket"))
+    assert(str_contains(html, "/ws"))
+    assert(str_contains(html, "new WebSocket"))
 }

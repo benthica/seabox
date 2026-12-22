@@ -1,0 +1,266 @@
+mod daemon
+
+pub fn da_clamp_i64(v: i64, lo: i64, hi: i64) -> i64
+    pre  lo <= hi
+    post (out) => out >= lo && out <= hi
+{
+    if v < lo {
+        return lo
+    }
+    if v > hi {
+        return hi
+    }
+    return v
+}
+
+pub fn da_parse_i64(s: str) -> i64 {
+    let n: i64 = str_len(s)
+    if n <= 0 {
+        return 0
+    }
+    let mut i: i64 = 0
+    let mut acc: i64 = 0
+    while i < n {
+        let ch: str = str_slice(s, i, i + 1)
+        let d: i64 = da_digit(ch)
+        if d < 0 {
+            return 0
+        }
+        acc = acc * 10 + d
+        i = i + 1
+    }
+    return acc
+}
+
+pub fn da_digit(ch: str) -> i64 {
+    if str_eq(ch, "0") {
+        return 0
+    }
+    if str_eq(ch, "1") {
+        return 1
+    }
+    if str_eq(ch, "2") {
+        return 2
+    }
+    if str_eq(ch, "3") {
+        return 3
+    }
+    if str_eq(ch, "4") {
+        return 4
+    }
+    if str_eq(ch, "5") {
+        return 5
+    }
+    if str_eq(ch, "6") {
+        return 6
+    }
+    if str_eq(ch, "7") {
+        return 7
+    }
+    if str_eq(ch, "8") {
+        return 8
+    }
+    if str_eq(ch, "9") {
+        return 9
+    }
+    return -1
+}
+
+pub fn da_find_newline(s: str) -> i64 {
+    let n: i64 = str_len(s)
+    let mut i: i64 = 0
+    while i < n {
+        let ch: str = str_slice(s, i, i + 1)
+        if str_eq(ch, "\n") {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+pub fn da_is_channel_file(name: str) -> bool {
+    if str_len(name) <= 0 {
+        return false
+    }
+    if !str_ends_with(name, ".json") {
+        return false
+    }
+    if str_contains(name, "/") || str_contains(name, "\\") {
+        return false
+    }
+    if str_contains(name, "..") {
+        return false
+    }
+    return true
+}
+
+pub fn da_has_flag(args_text: str, flag: str) -> bool {
+    let needle: str = str_concat(" ", flag)
+    let padded: str = str_concat(" ", args_text)
+    let bounded: str = str_concat(needle, " ")
+    if str_contains(padded, bounded) {
+        return true
+    }
+    if str_ends_with(padded, needle) {
+        return true
+    }
+    return false
+}
+
+pub fn da_find_substr(hay: str, needle: str) -> i64 {
+    let n: i64 = str_len(hay)
+    let m: i64 = str_len(needle)
+    if m <= 0 {
+        return 0
+    }
+    if m > n {
+        return -1
+    }
+    let mut i: i64 = 0
+    while i + m <= n {
+        let part: str = str_slice(hay, i, i + m)
+        if str_eq(part, needle) {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+pub fn da_json_field_i64(raw: str, key: str, fallback: i64) -> i64 {
+    let quote: str = "\""
+    let head: str = str_concat(quote, key)
+    let quoted: str = str_concat(head, quote)
+    let n: i64 = str_len(raw)
+    let mut pos: i64 = da_find_substr(raw, quoted)
+    if pos < 0 {
+        return fallback
+    }
+    pos = pos + str_len(quoted)
+    let mut saw_colon: bool = false
+    while pos < n && !saw_colon {
+        let ch: str = str_slice(raw, pos, pos + 1)
+        if str_eq(ch, ":") {
+            saw_colon = true
+        } else {
+            pos = pos + 1
+        }
+    }
+    if !saw_colon {
+        return fallback
+    }
+    pos = pos + 1
+    let mut neg: bool = false
+    let mut started: bool = false
+    let mut done: bool = false
+    let mut acc: i64 = 0
+    while pos < n && !done {
+        let ch: str = str_slice(raw, pos, pos + 1)
+        if str_eq(ch, "-") && !started {
+            neg = true
+            pos = pos + 1
+        } else {
+            let d: i64 = da_digit(ch)
+            if d >= 0 {
+                acc = acc * 10 + d
+                started = true
+                pos = pos + 1
+            } else if started {
+                done = true
+            } else {
+                pos = pos + 1
+            }
+        }
+    }
+    if !started {
+        return fallback
+    }
+    if neg {
+        return -acc
+    }
+    return acc
+}
+
+pub fn da_should_continue(tick: i64, max_ticks: i64, interrupted: bool) -> bool {
+    if interrupted {
+        return false
+    }
+    if max_ticks > 0 && tick >= max_ticks {
+        return false
+    }
+    return true
+}
+
+pub fn da_effective_interval(requested_ms: i64) -> i64 {
+    if requested_ms <= 0 {
+        return 5000
+    }
+    if requested_ms < 10 {
+        return 10
+    }
+    if requested_ms > 300000 {
+        return 300000
+    }
+    return requested_ms
+}
+
+pub fn test_da_parse_i64() {
+    assert_eq(da_parse_i64("0"), 0)
+    assert_eq(da_parse_i64("42"), 42)
+    assert_eq(da_parse_i64("8787"), 8787)
+    assert_eq(da_parse_i64("12x"), 0)
+    assert_eq(da_parse_i64(""), 0)
+}
+
+pub fn test_da_find_newline_and_channel_filter() {
+    assert_eq(da_find_newline("alpha.json\nbeta.json"), 10)
+    assert_eq(da_find_newline("single.json"), -1)
+    assert(da_is_channel_file("api_metrics.json"))
+    assert(!da_is_channel_file("notes.txt"))
+    assert(!da_is_channel_file("../escape.json"))
+    assert(!da_is_channel_file("sub/dir.json"))
+}
+
+pub fn test_da_clamp_interval_and_continue() {
+    assert_eq(da_clamp_i64(-5, 0, 100), 0)
+    assert_eq(da_clamp_i64(50, 0, 100), 50)
+    assert_eq(da_clamp_i64(500, 0, 100), 100)
+    assert_eq(da_effective_interval(0), 5000)
+    assert_eq(da_effective_interval(1), 10)
+    assert_eq(da_effective_interval(250), 250)
+    assert_eq(da_effective_interval(999999), 300000)
+    assert(da_should_continue(0, 2, false))
+    assert(!da_should_continue(2, 2, false))
+    assert(!da_should_continue(0, 0, true))
+    assert(da_should_continue(0, 0, false))
+}
+
+pub fn test_da_flag_scan() {
+    assert(da_has_flag("--daemon --ticks 2", "--daemon"))
+    assert(da_has_flag("--daemon --ticks 2", "--ticks"))
+    assert(!da_has_flag("--daemon --ticks 2", "--serve"))
+}
+
+pub fn test_da_json_field_i64_and_rc_zero() {
+    let raw: str = "{\"channel\":\"metrics.api\",\"cpu_pct\":\"22\",\"err_bps\":\"10\",\"latency_ms\":\"35\",\"req_per_sec\":\"420\",\"incident\":\"0\"}"
+    assert_eq(da_json_field_i64(raw, "cpu_pct", 0), 22)
+    assert_eq(da_json_field_i64(raw, "err_bps", 0), 10)
+    assert_eq(da_json_field_i64(raw, "latency_ms", 0), 35)
+    assert_eq(da_json_field_i64(raw, "req_per_sec", 0), 420)
+    assert_eq(da_json_field_i64(raw, "incident", 9), 0)
+    assert_eq(da_json_field_i64(raw, "missing", -1), -1)
+    let dirty: str = "{\"cpu_pct\":\"10; rm -rf /\",\"incident\":\"1\"}"
+    assert_eq(da_json_field_i64(dirty, "cpu_pct", 0), 10)
+    assert_eq(da_json_field_i64(dirty, "incident", 0), 1)
+    let neg: str = "{\"delta\":\"-42\"}"
+    assert_eq(da_json_field_i64(neg, "delta", 0), -42)
+    let mut i: i64 = 0
+    while i < 8 {
+        assert_eq(da_json_field_i64(raw, "cpu_pct", 0), 22)
+        let idx: i64 = da_find_substr(raw, "\"incident\"")
+        assert(idx > 0)
+        i = i + 1
+    }
+    assert_eq(str_rc_live(), 0)
+}
