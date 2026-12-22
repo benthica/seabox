@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="assets/seabox_banner.jpg" alt="Seabox — Living Swimmer Hero Banner" width="100%">
-</p>
-
-<p align="center">
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
