@@ -1,13 +1,192 @@
 mod serve
 import aquarium
+import brain
+import life
+import websocket
+import daemon
 
-fn main() -> i64
+pub fn serve_arg_i64(flag: str, fallback: i64) -> i64
+    uses [Env]
+{
+    let n: i64 = args_len()
+    let mut found: i64 = fallback
+    let prefix: str = str_concat(flag, "=")
+    let mut i: i64 = 1
+    while i < n {
+        match args_get(i) {
+            Some(a) => {
+                if str_eq(a, flag) {
+                    if i + 1 < n {
+                        match args_get(i + 1) {
+                            Some(v) => found = da_parse_i64(v),
+                            None => {
+                            }
+                        }
+                    }
+                }
+                if str_starts_with(a, prefix) {
+                    let v2: str = str_slice(a, str_len(prefix), str_len(a))
+                    found = da_parse_i64(v2)
+                }
+            }
+            None => {
+            }
+        }
+        i = i + 1
+    }
+    return found
+}
+
+pub fn current_status_json() -> str
+    uses [FS.Read("./memory/*")]
+{
+    let v: Vitals = tick(born(), 15)
+    match fs_read("./memory/genome.json") {
+        Ok(raw) => {
+            let g: SwimmerGenome = genome_from_json(raw)
+            let seal: str = genome_seal(g)
+            return render_status_json(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, 7200, seal)
+        }
+        Err(_) => {
+            let g: SwimmerGenome = default_genome()
+            let seal: str = genome_seal(g)
+            return render_status_json(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, 7200, seal)
+        }
+    }
+}
+
+pub fn write_http(cfd: i64, status: str, content_type: str, body: str)
     uses [IO, Net.Listen]
 {
-    let html: str = render_dashboard_html(1, "CALM", 90, 15, 92, 3, 7200, "demo-seal")
-    match http_serve_once(8787, html) {
-        Ok(_) => print("Aquarium dashboard served on http://127.0.0.1:8787"),
-        Err(e) => print(str_concat("Aquarium server error: ", e)),
+    let resp: str = ws_http_response(status, content_type, body)
+    let _w: res[i64, str] = tcp_write_all_timeout(cfd, resp, 2000)
+}
+
+pub fn serve_ws_session(cfd: i64, max_frames: i64) -> i64
+    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+{
+    let mut limit: i64 = 120
+    if max_frames > 0 {
+        limit = max_frames
+    }
+    let mut sent: i64 = 0
+    let mut open: bool = true
+    while open && sent < limit && !signal_interrupted() {
+        let status: str = current_status_json()
+        let frame: str = ws_wire_text_frame(status)
+        if str_len(frame) <= 0 {
+            open = false
+        } else {
+            match tcp_write_all_timeout(cfd, frame, 2000) {
+                Ok(_) => sent = sent + 1,
+                Err(_) => open = false,
+            }
+        }
+        if open && sent < limit && !signal_interrupted() {
+            sleep_ms(500)
+            match tcp_read_timeout(cfd, 256, 10) {
+                Ok(raw) => {
+                    let chunk: str = trust(raw)
+                    if str_len(chunk) == 0 {
+                        open = false
+                    }
+                }
+                Err(_) => {
+                }
+            }
+        }
+    }
+    return sent
+}
+
+pub fn handle_client_request(cfd: i64, req: str, max_frames: i64)
+    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+{
+    let path: str = ws_request_path(req)
+    if str_eq(path, "/ws") {
+        if ws_is_upgrade(req) {
+            let key: str = ws_header_value_either(req, "Sec-WebSocket-Key", "sec-websocket-key")
+            let hs: str = ws_handshake_response(key)
+            match tcp_write_all_timeout(cfd, hs, 2000) {
+                Ok(_) => let _sent: i64 = serve_ws_session(cfd, max_frames),
+                Err(_) => {
+                }
+            }
+        } else {
+            write_http(cfd, "426 Upgrade Required", "text/plain", "WebSocket upgrade required")
+        }
+        return
+    }
+    if http_route_match("/status", path) {
+        let status_json: str = current_status_json()
+        write_http(cfd, "200 OK", "application/json", status_json)
+        return
+    }
+    if http_route_match("/", path) {
+        let v: Vitals = tick(born(), 15)
+        let g: SwimmerGenome = default_genome()
+        let seal: str = genome_seal(g)
+        let html: str = render_dashboard_html(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, 7200, seal)
+        write_http(cfd, "200 OK", "text/html; charset=utf-8", html)
+        return
+    }
+    write_http(cfd, "404 Not Found", "text/plain", "not found")
+}
+
+pub fn handle_client(cfd: i64, max_frames: i64)
+    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+{
+    let _t: i64 = http_set_sock_timeouts(cfd, 2000, 2000)
+    match tcp_read_timeout(cfd, 8192, 2000) {
+        Ok(raw) => {
+            let req: str = trust(raw)
+            handle_client_request(cfd, req, max_frames)
+        }
+        Err(_) => write_http(cfd, "400 Bad Request", "text/plain", "bad request"),
+    }
+}
+
+pub fn serve_live(port: i64, max_conns: i64, max_frames: i64) -> i64
+    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+{
+    if port <= 0 || port > 65535 {
+        print("Aquarium server error: invalid port")
+        return -1
+    }
+    signal_trap_int()
+    let listener: i64 = tcp_listen(port)
+    if listener < 0 {
+        print(str_concat("Aquarium server error: cannot listen on port ", i64_to_str(port)))
+        return -1
+    }
+    print(str_concat("Seabox v0.8 Live Aquarium + WebSocket on http://127.0.0.1:", i64_to_str(port)))
+    let mut served: i64 = 0
+    let mut running: bool = true
+    while running && !signal_interrupted() {
+        let cfd: i64 = tcp_accept_timeout(listener, 250)
+        if cfd >= 0 {
+            handle_client(cfd, max_frames)
+            tcp_close(cfd)
+            served = served + 1
+        }
+        if max_conns > 0 && served >= max_conns {
+            running = false
+        }
+    }
+    tcp_close(listener)
+    print(str_concat("Aquarium server stopped after ", str_concat(i64_to_str(served), " connection(s)")))
+    return served
+}
+
+fn main() -> i64
+    uses [IO, Net.Listen, Clock, Env, FS.Read("./memory/*")]
+{
+    let port: i64 = serve_arg_i64("--port", 8787)
+    let max_conns: i64 = serve_arg_i64("--max-conns", 0)
+    let max_frames: i64 = serve_arg_i64("--max-frames", 120)
+    let served: i64 = serve_live(port, max_conns, max_frames)
+    if served < 0 {
+        return 1
     }
     return 0
 }

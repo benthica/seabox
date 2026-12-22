@@ -1,0 +1,185 @@
+mod websocket
+
+pub fn ws_hex_digit(n: i64) -> str {
+    let hex: str = "0123456789abcdef"
+    if n < 0 {
+        return str_slice(hex, 0, 1)
+    }
+    if n > 15 {
+        return str_slice(hex, 15, 16)
+    }
+    return str_slice(hex, n, n + 1)
+}
+
+pub fn ws_hex_byte(n: i64) -> str {
+    let hi: i64 = n / 16 % 16
+    let lo: i64 = n % 16
+    return str_concat(ws_hex_digit(hi), ws_hex_digit(lo))
+}
+
+pub fn ws_hex_u16(n: i64) -> str {
+    let hi: i64 = n / 256 % 256
+    let lo: i64 = n % 256
+    return str_concat(ws_hex_byte(hi), ws_hex_byte(lo))
+}
+
+pub fn ws_find_substr(hay: str, needle: str) -> i64 {
+    let n: i64 = str_len(hay)
+    let m: i64 = str_len(needle)
+    if m <= 0 {
+        return 0
+    }
+    if m > n {
+        return -1
+    }
+    let mut i: i64 = 0
+    while i + m <= n {
+        let part: str = str_slice(hay, i, i + m)
+        if str_eq(part, needle) {
+            return i
+        }
+        i = i + 1
+    }
+    return -1
+}
+
+pub fn ws_header_value(req: str, name: str) -> str {
+    let needle: str = str_concat(name, ":")
+    let idx: i64 = ws_find_substr(req, needle)
+    if idx < 0 {
+        return ""
+    }
+    let start: i64 = idx + str_len(needle)
+    let n: i64 = str_len(req)
+    let mut end: i64 = start
+    let mut done: bool = false
+    while end < n && !done {
+        let ch: str = str_slice(req, end, end + 1)
+        if str_eq(ch, "\r") || str_eq(ch, "\n") {
+            done = true
+        } else {
+            end = end + 1
+        }
+    }
+    return str_trim(str_slice(req, start, end))
+}
+
+pub fn ws_header_value_either(req: str, upper: str, lower: str) -> str {
+    let v: str = ws_header_value(req, upper)
+    if str_len(v) > 0 {
+        return v
+    }
+    return ws_header_value(req, lower)
+}
+
+pub fn ws_request_path(req: str) -> str {
+    let sp1: i64 = ws_find_substr(req, " ")
+    if sp1 < 0 {
+        return "/"
+    }
+    let n: i64 = str_len(req)
+    let start: i64 = sp1 + 1
+    let mut end: i64 = n
+    let sp2: i64 = ws_find_substr(str_slice(req, start, n), " ")
+    if sp2 >= 0 {
+        end = start + sp2
+    }
+    let mut target: str = str_slice(req, start, end)
+    let q: i64 = ws_find_substr(target, "?")
+    if q >= 0 {
+        target = str_slice(target, 0, q)
+    }
+    if str_len(target) <= 0 {
+        return "/"
+    }
+    return target
+}
+
+pub fn ws_is_upgrade(req: str) -> bool {
+    let key: str = ws_header_value_either(req, "Sec-WebSocket-Key", "sec-websocket-key")
+    if str_len(key) <= 0 {
+        return false
+    }
+    let up: str = ws_header_value_either(req, "Upgrade", "upgrade")
+    if str_contains(up, "websocket") || str_contains(up, "WebSocket") {
+        return true
+    }
+    return false
+}
+
+pub fn ws_http_response(status: str, content_type: str, body: str) -> str {
+    let head1: str = str_concat("HTTP/1.1 ", str_concat(status, "\r\n"))
+    let ct: str = str_concat("Content-Type: ", str_concat(content_type, "\r\n"))
+    let len: str = str_concat("Content-Length: ", str_concat(i64_to_str(str_len(body)), "\r\n"))
+    let tail: str = "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+    return str_concat(head1, str_concat(ct, str_concat(len, str_concat(tail, body))))
+}
+
+pub fn ws_handshake_response(client_key: str) -> str {
+    let accept: str = ws_accept_key(client_key)
+    let r1: str = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+    let r2: str = str_concat("Sec-WebSocket-Accept: ", str_concat(accept, "\r\n"))
+    let r3: str = "Sec-WebSocket-Version: 13\r\n\r\n"
+    return str_concat(r1, str_concat(r2, r3))
+}
+
+pub fn ws_pad_payload(payload: str) -> str {
+    let mut out: str = payload
+    let n: i64 = str_len(out)
+    while str_len(out) < 260 {
+        out = str_concat(out, " ")
+    }
+    if str_len(out) + 4 % 256 == 0 {
+        out = str_concat(out, " ")
+    }
+    return out
+}
+
+pub fn ws_wire_text_frame(payload: str) -> str {
+    let padded: str = ws_pad_payload(payload)
+    let frame_hex: str = ws_encode_text_frame(padded)
+    let raw_len: i64 = str_len(frame_hex) / 2
+    let wrapper: str = str_concat("817e", str_concat(ws_hex_u16(raw_len), frame_hex))
+    match ws_decode_frame(wrapper) {
+        Some(raw) => return raw,
+        None => return "",
+    }
+}
+
+pub fn test_ws_hex_helpers() {
+    assert_str_eq(ws_hex_byte(0), "00")
+    assert_str_eq(ws_hex_byte(15), "0f")
+    assert_str_eq(ws_hex_byte(255), "ff")
+    assert_str_eq(ws_hex_u16(257), "0101")
+    assert_str_eq(ws_hex_u16(8787), "2253")
+}
+
+pub fn test_ws_request_and_headers() {
+    let req: str = "GET /ws?room=aquarium HTTP/1.1\r\nHost: 127.0.0.1:8787\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    assert_str_eq(ws_request_path(req), "/ws")
+    assert(ws_is_upgrade(req))
+    assert_str_eq(ws_header_value(req, "Sec-WebSocket-Key"), "dGhlIHNhbXBsZSBub25jZQ==")
+    assert_str_eq(ws_header_value(req, "Upgrade"), "websocket")
+    let plain: str = "GET /status HTTP/1.1\r\nHost: 127.0.0.1:8787\r\n\r\n"
+    assert_str_eq(ws_request_path(plain), "/status")
+    assert(!ws_is_upgrade(plain))
+}
+
+pub fn test_ws_handshake_and_http_response() {
+    let hs: str = ws_handshake_response("dGhlIHNhbXBsZSBub25jZQ==")
+    assert(str_contains(hs, "101 Switching Protocols"))
+    assert(str_contains(hs, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))
+    let resp: str = ws_http_response("200 OK", "application/json", "{\"ok\":true}")
+    assert(str_contains(resp, "HTTP/1.1 200 OK"))
+    assert(str_contains(resp, "Content-Type: application/json"))
+    assert(str_contains(resp, "Content-Length: 11"))
+    assert(str_contains(resp, "{\"ok\":true}"))
+}
+
+pub fn test_ws_wire_text_frame_materialises_raw_bytes() {
+    let raw: str = ws_wire_text_frame("{\"generation\":1,\"mood\":\"CALM\"}")
+    assert(str_len(raw) >= 257)
+    assert(str_contains(raw, "\"generation\":1"))
+    assert(str_contains(raw, "\"mood\":\"CALM\""))
+    assert(!str_contains(raw, "817e"))
+}

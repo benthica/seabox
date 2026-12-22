@@ -6,17 +6,34 @@
   <img src="assets/seabox_logo.jpg" width="112" height="112" alt="Seabox — Pixel Swimmer logo">
 </p>
 
-<h1 align="center">Seabox (<code>v0.7.0</code>)</h1>
+<h1 align="center">Seabox (<code>v0.8.0</code>)</h1>
 
 <p align="center">
   <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/yantna/yant">Yant</a> (<code>v2.6+</code>).</strong>
 </p>
 
-Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, cross-checks remediation advice via **Multi-Model Consensus** (`local` + `llama3` gated by `uncertain[str]`), and renders a live **SVG Aquarium Dashboard**.
+Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, and renders a live **SVG Aquarium Dashboard**. v0.8 adds a persistent, gracefully stoppable channel patrol daemon and a live HTTP/WebSocket feed.
+
+## v0.8 Daemon and Live Aquarium
+
+Run a bounded daemon patrol for local verification, or omit `--ticks` for continuous operation. The daemon discovers channel files with `fs_list_dir("./channels/")`, ignores non-JSON/path-traversal entries, reports quarantined channels, and supports SIGINT shutdown. `--leak-check` prints the remaining Perceus RC string count and exits nonzero if it is not zero.
+
+```sh
+# Three patrol ticks, 250 ms apart, with an explicit RC leak gate
+yant run --manifest yant.toml src/main.yant -- --daemon --ticks 3 --interval 250 --leak-check
+
+# Continuous daemon; stop with Ctrl-C
+yant run --manifest yant.toml src/main.yant -- --daemon --interval 5000
+
+# Live dashboard, status endpoint, and WebSocket status stream
+yant run src/serve.yant -- --port 8787
+```
+
+The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET /ws` (RFC 6455 text frames). The browser dashboard reconnects to `/ws` and updates its live status. Optional server flags `--max-conns N` and `--max-frames N` bound smoke-test sessions; defaults keep the server running and send up to 120 frames per WebSocket client.
 
 ---
 
-## Living Ecosystem Architecture (10 Pure Organs + Aquarium Server)
+## Living Ecosystem Architecture (12 Pure Organs + Aquarium Server)
 
 | Organ | Module | Role & Compiler Guarantee |
 | :--- | :--- | :--- |
@@ -30,6 +47,8 @@ Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, *
 | **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.yant`](src/ocean.yant) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
 | **9. Multi-Model Consensus** | [`src/consensus.yant`](src/consensus.yant) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
 | **10. Verifiable Self-Healing Playbooks** | [`src/healer.yant`](src/healer.yant) | Pure `uses []` (`pure module`) — issues single-use `linear struct HealTicket` (`E219_USE_AFTER_MOVE`), executes & verifies post-heal stress vitals, triggers automatic rollback if stress does not drop within 3 ticks, and proves `hl_clamp_ticks` (`1..=10`) |
+| **11. 24/7 Daemon Helpers** | [`src/daemon.yant`](src/daemon.yant) | Pure `uses []` helpers for safe channel-name filtering, JSON metric extraction, tick scheduling, and leak-free parser tests |
+| **12. Live WebSocket Protocol** | [`src/websocket.yant`](src/websocket.yant) | Pure `uses []` HTTP routing, upgrade/header parsing, handshake, and text-frame helpers used by the live server |
 
 ---
 
@@ -78,22 +97,22 @@ aquarium snapshot saved: ./memory/aquarium.html
 Requires [`yant`](https://github.com/yantna/yant/releases/latest) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
-# 1. Check manifest policy and live Aquarium HTTP server
+# 1. Check manifest policy and live Aquarium server
 yant check --manifest yant.toml
 yant check src/serve.yant
 
-# 2. Confirm all 9 core organs are 100% pure (zero side effects)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant; do
+# 2. Confirm all pure organs are 100% pure (zero side effects)
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant audit "$f"
 done
 
-# 3. Run unit tests across all 9 organs (36 tests total)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant; do
+# 3. Run unit tests across all 12 pure organs
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant test --ai "$f"
 done
 
-# 4. Formally emit 7 SMT-LIB2 proof obligations
-for f in src/brain.yant src/life.yant src/evolve.yant src/sonar.yant src/ocean.yant; do
+# 4. Formally emit SMT-LIB2 proof obligations
+for f in src/brain.yant src/life.yant src/evolve.yant src/sonar.yant src/ocean.yant src/healer.yant src/daemon.yant; do
   yant prove --emit-smt2 "$f"
 done
 
@@ -102,8 +121,11 @@ YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record sw
 rm -f memory/genome.json memory/aquarium.html
 YANT_AUTO_APPROVE=1 yant replay swim.ytrace --manifest yant.toml
 
-# 6. Serve the live Aquarium Dashboard on http://127.0.0.1:8787
-yant run src/serve.yant
+# 6. Verify the daemon has no live RC strings after a bounded run
+yant run --manifest yant.toml src/main.yant -- --daemon --ticks 3 --interval 10 --leak-check
+
+# 7. Serve the live Aquarium Dashboard on http://127.0.0.1:8787
+yant run src/serve.yant -- --port 8787
 ```
 
 ## License
