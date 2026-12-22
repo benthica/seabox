@@ -17,43 +17,49 @@ jobs:
           git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+      - name: Fetch locked registry packages
+        run: yant fetch --manifest yant.toml
       - name: Check manifest policy, pure organs audit & formal SMT-LIB2 proofs
         run: |
           yant check --manifest yant.toml
-          yant check src/serve.yant
-          yant audit src/brain.yant | grep "pure module"
+          yant check --manifest yant.toml src/serve.yant
+          yant check --manifest yant.toml src/sonar_mesh.yant
+          yant audit --manifest yant.toml src/brain.yant | grep "pure module"
           yant audit src/life.yant | grep "pure module"
           yant audit src/immune.yant | grep "pure module"
           yant audit src/evolve.yant | grep "pure module"
           yant audit src/school.yant | grep "pure module"
           yant audit src/aquarium.yant | grep "pure module"
-          yant audit src/sonar.yant | grep "pure module"
+          yant audit --manifest yant.toml src/sonar_bridge.yant | grep "pure module"
           yant audit src/ocean.yant | grep "pure module"
           yant audit src/consensus.yant | grep "pure module"
           yant audit src/healer.yant | grep "pure module"
           yant audit src/daemon.yant | grep "pure module"
           yant audit src/websocket.yant | grep "pure module"
-          yant prove --emit-smt2 src/brain.yant
+          yant audit --manifest yant.toml src/sonar_wire.yant | grep "pure module"
+          yant prove --manifest yant.toml --emit-smt2 src/brain.yant
           yant prove --emit-smt2 src/life.yant
           yant prove --emit-smt2 src/evolve.yant
-          yant prove --emit-smt2 src/sonar.yant
+          yant prove --manifest yant.toml --emit-smt2 src/sonar_bridge.yant
           yant prove --emit-smt2 src/ocean.yant
           yant prove --emit-smt2 src/healer.yant
           yant prove --emit-smt2 src/daemon.yant
       - name: Run organ unit tests (48 tests across 12 pure organs)
         run: |
-          yant test --ai src/brain.yant
+          yant test --ai --manifest yant.toml src/brain.yant
           yant test --ai src/life.yant
           yant test --ai src/immune.yant
           yant test --ai src/evolve.yant
           yant test --ai src/school.yant
           yant test --ai src/aquarium.yant
-          yant test --ai src/sonar.yant
+          yant test --ai --manifest yant.toml src/sonar_bridge.yant
           yant test --ai src/ocean.yant
           yant test --ai src/consensus.yant
           yant test --ai src/healer.yant
           yant test --ai src/daemon.yant
           yant test --ai src/websocket.yant
+          yant test --ai --manifest yant.toml src/sonar_wire.yant
+          yant test --ai --manifest yant.toml src/pod.yant
       - name: Verify daemon channel discovery and zero live RC strings
         run: |
           yant run --manifest yant.toml src/main.yant -- --daemon --ticks 3 --interval 10 --leak-check | tee /tmp/daemon.txt
@@ -127,3 +133,22 @@ jobs:
           print("WEBSOCKET_HANDSHAKE_AND_2_FRAMES=True")
           PY
           wait "$server_pid"
+      - name: Smoke-test multi-pod Sonar mesh (real envelope, Honey decoy, herd immunity)
+        run: |
+          rm -f memory/pod_*.key memory/pod_*.herd
+          yant run --manifest yant.toml src/serve.yant -- --port 9102 --pod beta --max-conns 4 > /tmp/pod-beta.txt 2>&1 &
+          beta_pid=$!
+          yant run --manifest yant.toml src/serve.yant -- --port 9103 --pod gamma --max-conns 2 > /tmp/pod-gamma.txt 2>&1 &
+          gamma_pid=$!
+          trap 'kill "$beta_pid" "$gamma_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if grep -q "Live Aquarium" /tmp/pod-beta.txt && grep -q "Live Aquarium" /tmp/pod-gamma.txt; then break; fi
+            sleep 1
+          done
+          yant run --manifest yant.toml src/sonar_mesh.yant -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh1.txt
+          grep '"status":"accepted"' /tmp/mesh1.txt
+          grep '"herd_block":false' /tmp/mesh1.txt
+          grep '"status":"decoy"' /tmp/mesh1.txt
+          yant run --manifest yant.toml src/sonar_mesh.yant -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh2.txt
+          grep '"herd_block":true' /tmp/mesh2.txt
+          wait "$beta_pid" "$gamma_pid"

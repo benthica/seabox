@@ -243,6 +243,9 @@ pub fn test_da_flag_scan() {
 }
 
 pub fn test_da_json_field_i64_and_rc_zero() {
+    // Compare against a baseline: when tests from imported packages run in the
+    // same binary, their allocations must not be attributed to this module.
+    let rc_base: i64 = str_rc_live()
     let raw: str = "{\"channel\":\"metrics.api\",\"cpu_pct\":\"22\",\"err_bps\":\"10\",\"latency_ms\":\"35\",\"req_per_sec\":\"420\",\"incident\":\"0\"}"
     assert_eq(da_json_field_i64(raw, "cpu_pct", 0), 22)
     assert_eq(da_json_field_i64(raw, "err_bps", 0), 10)
@@ -262,5 +265,5 @@ pub fn test_da_json_field_i64_and_rc_zero() {
         assert(idx > 0)
         i = i + 1
     }
-    assert_eq(str_rc_live(), 0)
+    assert_eq(str_rc_live(), rc_base)
 }

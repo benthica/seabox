@@ -25,7 +25,31 @@ yant run --manifest yant.toml src/main.yant -- --daemon --interval 5000
 yant run src/serve.yant -- --port 8787
 ```
 
-The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET /ws` (RFC 6455 text frames). The browser dashboard reconnects to `/ws` and updates its live status. Optional server flags `--max-conns N` and `--max-frames N` bound smoke-test sessions; defaults keep the server running and send up to 120 frames per WebSocket client.
+The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET /ws` (RFC 6455 text frames). The browser dashboard reconnects to `/ws` and updates its live status. Optional server flags `--max-conns N` and `--max-frames N` bound smoke-test sessions; defaults keep the server running and send up to 120 frames per WebSocket client. `--pod <name>` sets this pod's identity and `--host <ipv4>` selects the bind address (default `127.0.0.1`; use `0.0.0.0` to accept pods from other machines).
+
+## Multi-Pod Sonar Mesh (real pod-to-pod transport)
+
+The Sonar path is no longer in-memory. Each pod persists its own hybrid PQC KEM keypair and a separate ML-DSA signing keypair under `./memory/pod_<name>.{kem,sig}.key`, and `src/serve.yant` exposes:
+
+- `GET /sonar/hello` → `{"pod","kem_pk","sig_pk"}` (this pod's public identity)
+- `POST /sonar/pulse` → accepts a JSON envelope (`from`, `sig_pk`, `ct`, `honey`, `sig`, `gen`, `code`)
+
+A sender (`src/sonar_mesh.yant`) fetches the peer's public key, encapsulates a fresh shared secret, derives the Honey key plus a KEM-ciphertext-bound nonce, signs `gen|code|honey_ct`, and POSTs the envelope. The receiver decapsulates with **its own** secret key, verifies the signature, Honey-decrypts the pulse, verifies the Sonar dialect token, and records the antibody for herd immunity. A pod holding the wrong key gets no error oracle: it returns a deterministic plausible decoy (`~0000.00120.…`) and never records the antibody.
+
+```sh
+# Terminal A: two pods on separate ports (add --host 0.0.0.0 for cross-machine)
+yant run --manifest yant.toml src/serve.yant -- --port 9102 --pod beta
+yant run --manifest yant.toml src/serve.yant -- --port 9103 --pod gamma
+
+# Terminal B: alpha sends to beta, and replays the SAME envelope to gamma (decoy)
+yant run --manifest yant.toml src/sonar_mesh.yant -- \
+  --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103
+
+# Run it again: beta answers herd_block=true for the repeat pulse
+```
+
+Cross-machine pods bind a routable address (`--host 0.0.0.0`) and list each peer in `[policy].allow_hosts` (e.g. `allow_hosts = ["127.0.0.1", "10.0.0.12"]`); the envelope itself never carries a plaintext secret.
+
 
 ---
 
@@ -39,12 +63,13 @@ The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET 
 | **4. Multi-Swimmer School** | [`src/school.yant`](src/school.yant) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
 | **5. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
 | **6. Live Aquarium Dashboard** | [`src/aquarium.yant`](src/aquarium.yant) + [`src/serve.yant`](src/serve.yant) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
-| **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and proves `sn_clamp_bps` |
+| **7. Sonar Bridge (`yantna/sonar` dependency)** | [`src/sonar_bridge.yant`](src/sonar_bridge.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and delegates the dialect to the signed `sonar` package (`make_frame`/`encode_pulse`/`check_intent_match`) |
 | **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.yant`](src/ocean.yant) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
 | **9. Multi-Model Consensus** | [`src/consensus.yant`](src/consensus.yant) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
 | **10. Verifiable Self-Healing Playbooks** | [`src/healer.yant`](src/healer.yant) | Pure `uses []` (`pure module`) — issues single-use `linear struct HealTicket` (`E219_USE_AFTER_MOVE`), executes & verifies post-heal stress vitals, triggers automatic rollback if stress does not drop within 3 ticks, and proves `hl_clamp_ticks` (`1..=10`) |
 | **11. 24/7 Daemon Helpers** | [`src/daemon.yant`](src/daemon.yant) | Pure `uses []` helpers for safe channel-name filtering, JSON metric extraction, tick scheduling, and leak-free parser tests |
 | **12. Live WebSocket Protocol** | [`src/websocket.yant`](src/websocket.yant) | Pure `uses []` HTTP routing, upgrade/header parsing, handshake, and text-frame helpers used by the live server |
+| **13. Pod-to-Pod Sonar Transport** | [`src/sonar_mesh.yant`](src/sonar_mesh.yant) + [`src/serve.yant`](src/serve.yant) | Real HTTP envelope transport (`/sonar/hello`, `/sonar/pulse`) over persistent PQC pod identities ([`src/pod.yant`](src/pod.yant)) with pure wire helpers ([`src/sonar_wire.yant`](src/sonar_wire.yant)); a wrong-key pod receives a deterministic Honey decoy instead of an error oracle |
 
 ---
 
@@ -98,17 +123,17 @@ yant check --manifest yant.toml
 yant check src/serve.yant
 
 # 2. Confirm all pure organs are 100% pure (zero side effects)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar_bridge.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant audit "$f"
 done
 
 # 3. Run unit tests across all 12 pure organs
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar_bridge.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant test --ai "$f"
 done
 
 # 4. Formally emit SMT-LIB2 proof obligations
-for f in src/brain.yant src/life.yant src/evolve.yant src/sonar.yant src/ocean.yant src/healer.yant src/daemon.yant; do
+for f in src/brain.yant src/life.yant src/evolve.yant src/sonar_bridge.yant src/ocean.yant src/healer.yant src/daemon.yant; do
   yant prove --emit-smt2 "$f"
 done
 
