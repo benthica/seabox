@@ -1,0 +1,229 @@
+mod sonar_wire
+
+import sonar
+
+// Pure Sonar wire format shared by every pod (uses [] — zero side effects).
+// Envelope = JSON carrying the KEM ciphertext, Honey ciphertext, ML-DSA signature
+// and the sender's public verification key. Nothing secret ever leaves a pod.
+
+pub struct SonarEnvelope {
+    sender: str,
+    sig_pk: str,
+    kem_ct: str,
+    honey_ct: str,
+    sig: str,
+    gen: i64,
+    code: i64,
+}
+
+// Plausible-looking prefix returned to a pod that decrypts with the wrong key.
+pub fn sw_decoy_prefix() -> str { return "~0000.00120." }
+
+// Deterministic 24-byte AEAD nonce derived from the public KEM ciphertext.
+// Both endpoints compute the same nonce, so it never needs to travel the wire.
+pub fn sw_nonce_from_ct(ct_hex: str) -> bytes[24] {
+    let h: bytes[32] = crypto_blake2b(ct_hex)
+    let mut n: bytes[24] = bytes_zero()
+    let mut i: i64 = 0
+    while i < 24 {
+        n.set(i, h[i])
+        i = i + 1
+    }
+    return n
+}
+
+// Sender side: the encapsulation envelope is "kem_ct:shared_secret_hex".
+pub fn sw_sender_key(ss_hex: str) -> secret[bytes[32]] {
+    return secret(crypto_blake2b(ss_hex))
+}
+
+// Receiver side: decapsulation yields the raw shared secret; re-encode it to the
+// same canonical lowercase hex the sender hashed, then derive the identical key.
+pub fn sw_receiver_key(ss: secret[bytes[32]]) -> secret[bytes[32]] {
+    let raw: bytes[32] = declassify(ss)
+    let hex: str = crypto_bytes_to_hex(raw)
+    return secret(crypto_blake2b(hex))
+}
+
+// The signature binds generation, intent code and Honey ciphertext together.
+pub fn sw_signed_msg(gen: i64, code: i64, honey_ct: str) -> str {
+    let p1: str = str_concat(i64_to_str(gen), "|")
+    let p2: str = str_concat(p1, i64_to_str(code))
+    return str_concat(str_concat(p2, "|"), honey_ct)
+}
+
+// Stable antibody fingerprint for a verified pulse (constant-time comparable).
+pub fn sw_antibody(pulse: str) -> str {
+    return crypto_bytes_to_hex(crypto_blake2b(pulse))
+}
+
+pub fn sw_envelope_json(env: SonarEnvelope) -> str {
+    let p1: str = str_concat("{\"v\":", json_quote("sbx-sonar/1"))
+    let p2: str = str_concat(p1, ",\"from\":")
+    let p3: str = str_concat(p2, json_quote(env.sender))
+    let p4: str = str_concat(p3, ",\"sig_pk\":")
+    let p5: str = str_concat(p4, json_quote(env.sig_pk))
+    let p6: str = str_concat(p5, ",\"ct\":")
+    let p7: str = str_concat(p6, json_quote(env.kem_ct))
+    let p8: str = str_concat(p7, ",\"honey\":")
+    let p9: str = str_concat(p8, json_quote(env.honey_ct))
+    let p10: str = str_concat(p9, ",\"sig\":")
+    let p11: str = str_concat(p10, json_quote(env.sig))
+    let p12: str = str_concat(p11, ",\"gen\":")
+    let p13: str = str_concat(p12, i64_to_str(env.gen))
+    let p14: str = str_concat(p13, ",\"code\":")
+    let p15: str = str_concat(p14, i64_to_str(env.code))
+    return str_concat(p15, "}")
+}
+
+pub fn sw_parse_envelope(raw: str) -> res[SonarEnvelope, str] {
+    if !json_is_valid(raw) {
+        return Err("invalid envelope json")
+    }
+    let mut sender: str = ""
+    let mut sig_pk: str = ""
+    let mut kem_ct: str = ""
+    let mut honey_ct: str = ""
+    let mut sig: str = ""
+    let mut gen: i64 = -1
+    let mut code: i64 = -1
+    match json_get_str(raw, "from") {
+        Some(v) => { sender = v }
+        None => { return Err("missing from") }
+    }
+    match json_get_str(raw, "sig_pk") {
+        Some(v) => { sig_pk = v }
+        None => { return Err("missing sig_pk") }
+    }
+    match json_get_str(raw, "ct") {
+        Some(v) => { kem_ct = v }
+        None => { return Err("missing ct") }
+    }
+    match json_get_str(raw, "honey") {
+        Some(v) => { honey_ct = v }
+        None => { return Err("missing honey") }
+    }
+    match json_get_str(raw, "sig") {
+        Some(v) => { sig = v }
+        None => { return Err("missing sig") }
+    }
+    match json_get_i64(raw, "gen") {
+        Some(v) => { gen = v }
+        None => { return Err("missing gen") }
+    }
+    match json_get_i64(raw, "code") {
+        Some(v) => { code = v }
+        None => { return Err("missing code") }
+    }
+    if str_len(sender) <= 0 || str_len(sig_pk) <= 0 || str_len(kem_ct) <= 0 || str_len(honey_ct) <= 0 || str_len(sig) <= 0 {
+        return Err("empty envelope field")
+    }
+    if gen < 0 || code < 0 || code > 4 {
+        return Err("out-of-range envelope metadata")
+    }
+    return Ok(SonarEnvelope {
+        sender: sender,
+        sig_pk: sig_pk,
+        kem_ct: kem_ct,
+        honey_ct: honey_ct,
+        sig: sig,
+        gen: gen,
+        code: code,
+    })
+}
+
+// Split an HTTP request into headers and body at the first CRLFCRLF.
+pub fn sw_body_after_headers(req: str) -> str {
+    let n: i64 = str_len(req)
+    let mut i: i64 = 0
+    while i + 4 <= n {
+        if str_eq(str_slice(req, i, i + 4), "\r\n\r\n") {
+            return str_slice(req, i + 4, n)
+        }
+        i = i + 1
+    }
+    return ""
+}
+
+pub fn sw_ack_json(
+    status: str,
+    pod: str,
+    sender: str,
+    gen: i64,
+    sig_ok: bool,
+    pulse_ok: bool,
+    herd_block: bool,
+    sample: str,
+) -> str {
+    let p1: str = str_concat("{\"status\":", json_quote(status))
+    let p2: str = str_concat(p1, ",\"pod\":")
+    let p3: str = str_concat(p2, json_quote(pod))
+    let p4: str = str_concat(p3, ",\"from\":")
+    let p5: str = str_concat(p4, json_quote(sender))
+    let p6: str = str_concat(p5, ",\"gen\":")
+    let p7: str = str_concat(p6, i64_to_str(gen))
+    let p8: str = str_concat(p7, ",\"sig_ok\":")
+    let p9: str = str_concat(p8, json_encode_bool(sig_ok))
+    let p10: str = str_concat(p9, ",\"pulse_ok\":")
+    let p11: str = str_concat(p10, json_encode_bool(pulse_ok))
+    let p12: str = str_concat(p11, ",\"herd_block\":")
+    let p13: str = str_concat(p12, json_encode_bool(herd_block))
+    let p14: str = str_concat(p13, ",\"sample\":")
+    let p15: str = str_concat(p14, json_quote(sample))
+    return str_concat(p15, "}")
+}
+
+pub fn test_sw_nonce_is_deterministic() -> unit {
+    let a: bytes[24] = sw_nonce_from_ct("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+    let b: bytes[24] = sw_nonce_from_ct("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+    assert(a == b)
+    let c: bytes[24] = sw_nonce_from_ct("ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100")
+    assert(a != c)
+}
+
+pub fn test_sw_sender_receiver_key_agree() -> unit {
+    let raw: bytes[32] = crypto_blake2b("shared-secret")
+    let hex: str = crypto_bytes_to_hex(raw)
+    let sender: secret[bytes[32]] = sw_sender_key(hex)
+    let receiver: secret[bytes[32]] = sw_receiver_key(secret(raw))
+    assert(ct_eq(sender, receiver))
+}
+
+pub fn test_sw_envelope_roundtrip() -> unit {
+    let env: SonarEnvelope = SonarEnvelope {
+        sender: "seabox-pod-alpha",
+        sig_pk: "aa",
+        kem_ct: "bb",
+        honey_ct: "cc",
+        sig: "dd",
+        gen: 7,
+        code: 2,
+    }
+    let raw: str = sw_envelope_json(env)
+    match sw_parse_envelope(raw) {
+        Ok(back) => {
+            assert_str_eq(back.sender, "seabox-pod-alpha")
+            assert_str_eq(back.honey_ct, "cc")
+            assert(back.gen == 7)
+            assert(back.code == 2)
+        }
+        Err(_) => assert(false),
+    }
+}
+
+pub fn test_sw_rejects_malformed_envelope() -> unit {
+    match sw_parse_envelope("not json") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+    match sw_parse_envelope("{\"from\":\"a\"}") {
+        Ok(_) => assert(false),
+        Err(_) => assert(true),
+    }
+}
+
+pub fn test_sw_body_after_headers() -> unit {
+    assert_str_eq(sw_body_after_headers("POST /sonar/pulse HTTP/1.1\r\nHost: x\r\n\r\nhello"), "hello")
+    assert_str_eq(sw_body_after_headers("GET / HTTP/1.1\r\n\r\n"), "")
+    assert_str_eq(sw_body_after_headers("no separator"), "")
+}

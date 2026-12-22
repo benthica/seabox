@@ -1,0 +1,80 @@
+mod pod
+
+import sonar
+
+// Persistent pod identity. Each pod owns a hybrid PQC KEM keypair and a
+// separate ML-DSA signing keypair, stored under ./memory/ (FS policy scoped).
+// Keys are only ever read/written through the capability-checked FS builtins.
+
+pub struct PodIdentity {
+    name: str,
+    kem_pk: str,
+    kem_sk: str,
+    sig_pk: str,
+    sig_sk: str,
+}
+
+pub fn pod_key_path(name: str, kind: str) -> str {
+    let p1: str = str_concat("./memory/pod_", name)
+    return str_concat(p1, str_concat(".", str_concat(kind, ".key")))
+}
+
+pub fn pod_herd_path(name: str) -> str {
+    return str_concat("./memory/pod_", str_concat(name, ".herd"))
+}
+
+pub fn pod_load_or_create(name: str, kind: str) -> str
+    uses [FS.Read, FS.Write, Crypto.Rng]
+{
+    let path: str = pod_key_path(name, kind)
+    match fs_read(path) {
+        Ok(raw) => {
+            let trimmed: str = str_trim(raw)
+            if str_len(trimmed) >= 129 {
+                return trimmed
+            }
+        }
+        Err(_) => {}
+    }
+    let kp: str = pqc_kem_keygen()
+    let _w: res[i64, str] = fs_write(path, kp)
+    return kp
+}
+
+pub fn pod_load(name: str) -> PodIdentity
+    uses [FS.Read, FS.Write, Crypto.Rng]
+{
+    let kem: str = pod_load_or_create(name, "kem")
+    let sig: str = pod_load_or_create(name, "sig")
+    return PodIdentity {
+        name: name,
+        kem_pk: sn_split_pk(kem),
+        kem_sk: sn_split_sk(kem),
+        sig_pk: sn_split_pk(sig),
+        sig_sk: sn_split_sk(sig),
+    }
+}
+
+// Returns true when this pod already carried the antibody (repeat pulse),
+// otherwise stores it and returns false. Comparison is constant-time.
+pub fn pod_herd_apply(name: str, antibody: str) -> bool
+    uses [FS.Read, FS.Write]
+{
+    let path: str = pod_herd_path(name)
+    let mut known: str = ""
+    match fs_read(path) {
+        Ok(raw) => { known = str_trim(raw) }
+        Err(_) => {}
+    }
+    if str_len(known) > 0 && ct_eq(known, antibody) {
+        return true
+    }
+    let _w: res[i64, str] = fs_write(path, antibody)
+    return false
+}
+
+pub fn test_pod_key_paths_are_scoped() -> unit {
+    assert_str_eq(pod_key_path("alpha", "kem"), "./memory/pod_alpha.kem.key")
+    assert_str_eq(pod_key_path("beta", "sig"), "./memory/pod_beta.sig.key")
+    assert_str_eq(pod_herd_path("gamma"), "./memory/pod_gamma.herd")
+}

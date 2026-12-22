@@ -6,7 +6,7 @@ entry = "src/main.yant"
 [policy]
 deny = ["Proc", "FFI"]
 allow_paths = ["./channels/", "./memory/"]
-allow_hosts = ["raw.githubusercontent.com"]
+allow_hosts = ["raw.githubusercontent.com", "127.0.0.1", "localhost"]
 
 [ai]
 allow_models = ["local", "llama3"]
