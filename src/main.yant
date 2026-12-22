@@ -553,7 +553,7 @@ pub fn daemon_entry(max_ticks: i64, interval_ms: i64, leak_check: bool) -> i64
 }
 
 fn main() -> i64
-    uses [IO, Clock, Env, Crypto.Rng, FS.Read, FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
+    uses [IO, Clock, CLI, Crypto.Rng, FS.Read, FS.Write("./memory/*"), Net.Https("raw.githubusercontent.com"), AI.Infer("local"), AI.Infer("llama3"), Human.Approve]
 {
     let arg_count: i64 = args_len()
     let mut daemon_mode: bool = false

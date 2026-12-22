@@ -6,7 +6,7 @@ import pod
 import daemon
 
 fn mesh_arg_str(flag: str, fallback: str) -> str
-    uses [Env]
+    uses [CLI]
 {
     let n: i64 = args_len()
     let mut found: str = fallback
@@ -37,7 +37,7 @@ fn mesh_arg_str(flag: str, fallback: str) -> str
 }
 
 fn mesh_arg_i64(flag: str, fallback: i64) -> i64
-    uses [Env]
+    uses [CLI]
 {
     let raw: str = mesh_arg_str(flag, "")
     if str_len(raw) <= 0 {
@@ -84,7 +84,7 @@ pub fn mesh_post(peer: str, env: SonarEnvelope) -> res[str, str]
 }
 
 fn main() -> i64
-    uses [IO, Env, Net.Http, Crypto.Rng, FS.Read, FS.Write]
+    uses [IO, CLI, Net.Http, Crypto.Rng, FS.Read, FS.Write]
 {
     let from: str = mesh_arg_str("--from", "seabox-pod-alpha")
     let peer: str = mesh_arg_str("--peer", "http://127.0.0.1:8787")
