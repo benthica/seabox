@@ -4,6 +4,9 @@ import brain
 import life
 import websocket
 import daemon
+import sonar
+import sonar_wire
+import pod
 
 pub fn serve_arg_i64(flag: str, fallback: i64) -> i64
     uses [Env]
@@ -35,6 +38,85 @@ pub fn serve_arg_i64(flag: str, fallback: i64) -> i64
         i = i + 1
     }
     return found
+}
+
+pub fn serve_arg_str(flag: str, fallback: str) -> str
+    uses [Env]
+{
+    let n: i64 = args_len()
+    let mut found: str = fallback
+    let prefix: str = str_concat(flag, "=")
+    let mut i: i64 = 1
+    while i < n {
+        match args_get(i) {
+            Some(a) => {
+                if str_eq(a, flag) {
+                    if i + 1 < n {
+                        match args_get(i + 1) {
+                            Some(v) => found = v,
+                            None => {
+                            }
+                        }
+                    }
+                }
+                if str_starts_with(a, prefix) {
+                    found = str_slice(a, str_len(prefix), str_len(a))
+                }
+            }
+            None => {
+            }
+        }
+        i = i + 1
+    }
+    return found
+}
+
+pub fn sonar_hello_json(ident: PodIdentity) -> str {
+    let p1: str = str_concat("{\"pod\":", json_quote(ident.name))
+    let p2: str = str_concat(p1, ",\"kem_pk\":")
+    let p3: str = str_concat(p2, json_quote(ident.kem_pk))
+    let p4: str = str_concat(p3, ",\"sig_pk\":")
+    let p5: str = str_concat(p4, json_quote(ident.sig_pk))
+    return str_concat(p5, "}")
+}
+
+// Real pod-to-pod Sonar ingress: decapsulate with THIS pod's KEM key, verify the
+// sender's ML-DSA signature, then Honey-decrypt. A pod holding the wrong key
+// never sees an error oracle — it gets a deterministic plausible decoy instead.
+pub fn handle_sonar_packet(cfd: i64, body: str, ident: PodIdentity) -> unit
+    uses [IO, Net.Listen, FS.Read, FS.Write]
+{
+    match sw_parse_envelope(body) {
+        Ok(env) => {
+            match pqc_kem_decap(ident.kem_sk, env.kem_ct) {
+                Ok(ss) => {
+                    let nonce: bytes[24] = sw_nonce_from_ct(env.kem_ct)
+                    let key: secret[bytes[32]] = sw_receiver_key(ss)
+                    let signed_msg: str = sw_signed_msg(env.gen, env.code, env.honey_ct)
+                    let sig_ok: bool = pqc_verify(env.sig_pk, signed_msg, env.sig)
+                    let sample: str = honey_decrypt(key, nonce, env.honey_ct, sw_decoy_prefix())
+                    let pulse_ok: bool = sig_ok && sn_verify_pulse(sample, env.gen, env.sender, env.code)
+                    if pulse_ok {
+                        let antibody: str = sw_antibody(sample)
+                        let blocked: bool = pod_herd_apply(ident.name, antibody)
+                        let ack: str = sw_ack_json("accepted", ident.name, env.sender, env.gen, sig_ok, true, blocked, sample)
+                        write_http(cfd, "200 OK", "application/json", ack)
+                    } else {
+                        let ack: str = sw_ack_json("decoy", ident.name, env.sender, env.gen, sig_ok, false, false, sample)
+                        write_http(cfd, "200 OK", "application/json", ack)
+                    }
+                }
+                Err(e) => {
+                    let ack: str = sw_ack_json("rejected", ident.name, "", -1, false, false, false, e)
+                    write_http(cfd, "400 Bad Request", "application/json", ack)
+                }
+            }
+        }
+        Err(e) => {
+            let ack: str = sw_ack_json("rejected", ident.name, "", -1, false, false, false, e)
+            write_http(cfd, "400 Bad Request", "application/json", ack)
+        }
+    }
 }
 
 pub fn current_status_json() -> str
@@ -99,10 +181,19 @@ pub fn serve_ws_session(cfd: i64, max_frames: i64) -> i64
     return sent
 }
 
-pub fn handle_client_request(cfd: i64, req: str, max_frames: i64)
-    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+pub fn handle_client_request(cfd: i64, req: str, max_frames: i64, ident: PodIdentity)
+    uses [IO, Net.Listen, Clock, FS.Read, FS.Write]
 {
     let path: str = ws_request_path(req)
+    if str_eq(path, "/sonar/hello") {
+        write_http(cfd, "200 OK", "application/json", sonar_hello_json(ident))
+        return
+    }
+    if str_eq(path, "/sonar/pulse") {
+        let body: str = sw_body_after_headers(req)
+        handle_sonar_packet(cfd, body, ident)
+        return
+    }
     if str_eq(path, "/ws") {
         if ws_is_upgrade(req) {
             let key: str = ws_header_value_either(req, "Sec-WebSocket-Key", "sec-websocket-key")
@@ -133,39 +224,39 @@ pub fn handle_client_request(cfd: i64, req: str, max_frames: i64)
     write_http(cfd, "404 Not Found", "text/plain", "not found")
 }
 
-pub fn handle_client(cfd: i64, max_frames: i64)
-    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+pub fn handle_client(cfd: i64, max_frames: i64, ident: PodIdentity)
+    uses [IO, Net.Listen, Clock, FS.Read, FS.Write]
 {
     let _t: i64 = http_set_sock_timeouts(cfd, 2000, 2000)
     match tcp_read_timeout(cfd, 8192, 2000) {
         Ok(raw) => {
             let req: str = trust(raw)
-            handle_client_request(cfd, req, max_frames)
+            handle_client_request(cfd, req, max_frames, ident)
         }
         Err(_) => write_http(cfd, "400 Bad Request", "text/plain", "bad request"),
     }
 }
 
-pub fn serve_live(port: i64, max_conns: i64, max_frames: i64) -> i64
-    uses [IO, Net.Listen, Clock, FS.Read("./memory/*")]
+pub fn serve_live(port: i64, max_conns: i64, max_frames: i64, ident: PodIdentity, host: str) -> i64
+    uses [IO, Net.Listen, Clock, FS.Read, FS.Write]
 {
     if port <= 0 || port > 65535 {
         print("Aquarium server error: invalid port")
         return -1
     }
     signal_trap_int()
-    let listener: i64 = tcp_listen(port)
+    let listener: i64 = tcp_listen_addr(host, port)
     if listener < 0 {
-        print(str_concat("Aquarium server error: cannot listen on port ", i64_to_str(port)))
+        print(str_concat("Aquarium server error: cannot listen on ", str_concat(host, str_concat(":", i64_to_str(port)))))
         return -1
     }
-    print(str_concat("Seabox v0.8 Live Aquarium + WebSocket on http://127.0.0.1:", i64_to_str(port)))
+    print(str_concat("Seabox v0.8 Live Aquarium + WebSocket on http://", str_concat(host, str_concat(":", str_concat(i64_to_str(port), str_concat(" pod=", ident.name))))))
     let mut served: i64 = 0
     let mut running: bool = true
     while running && !signal_interrupted() {
         let cfd: i64 = tcp_accept_timeout(listener, 250)
         if cfd >= 0 {
-            handle_client(cfd, max_frames)
+            handle_client(cfd, max_frames, ident)
             tcp_close(cfd)
             served = served + 1
         }
@@ -179,12 +270,15 @@ pub fn serve_live(port: i64, max_conns: i64, max_frames: i64) -> i64
 }
 
 fn main() -> i64
-    uses [IO, Net.Listen, Clock, Env, FS.Read("./memory/*")]
+    uses [IO, Net.Listen, Clock, Env, FS.Read, FS.Write, Crypto.Rng]
 {
     let port: i64 = serve_arg_i64("--port", 8787)
     let max_conns: i64 = serve_arg_i64("--max-conns", 0)
     let max_frames: i64 = serve_arg_i64("--max-frames", 120)
-    let served: i64 = serve_live(port, max_conns, max_frames)
+    let pod_name: str = serve_arg_str("--pod", "seabox-pod-alpha")
+    let host: str = serve_arg_str("--host", "127.0.0.1")
+    let ident: PodIdentity = pod_load(pod_name)
+    let served: i64 = serve_live(port, max_conns, max_frames, ident, host)
     if served < 0 {
         return 1
     }

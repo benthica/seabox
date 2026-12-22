@@ -1,0 +1,119 @@
+mod sonar_mesh
+import sonar
+import sonar_wire
+import pod
+import daemon
+
+fn mesh_arg_str(flag: str, fallback: str) -> str
+    uses [Env]
+{
+    let n: i64 = args_len()
+    let mut found: str = fallback
+    let prefix: str = str_concat(flag, "=")
+    let mut i: i64 = 1
+    while i < n {
+        match args_get(i) {
+            Some(a) => {
+                if str_eq(a, flag) {
+                    if i + 1 < n {
+                        match args_get(i + 1) {
+                            Some(v) => found = v,
+                            None => {
+                            }
+                        }
+                    }
+                }
+                if str_starts_with(a, prefix) {
+                    found = str_slice(a, str_len(prefix), str_len(a))
+                }
+            }
+            None => {
+            }
+        }
+        i = i + 1
+    }
+    return found
+}
+
+fn mesh_arg_i64(flag: str, fallback: i64) -> i64
+    uses [Env]
+{
+    let raw: str = mesh_arg_str(flag, "")
+    if str_len(raw) <= 0 {
+        return fallback
+    }
+    return da_parse_i64(raw)
+}
+
+pub fn mesh_peer_kem_pk(peer: str) -> res[str, str]
+    uses [Net.Http]
+{
+    match http_get(str_concat(peer, "/sonar/hello")) {
+        Ok(raw) => {
+            match json_get_str(raw, "kem_pk") {
+                Some(pk) => return Ok(pk),
+                None => return Err("peer hello missing kem_pk"),
+            }
+        }
+        Err(e) => return Err(e),
+    }
+}
+
+pub fn mesh_build_envelope(ident: PodIdentity, peer_pk: str, gen: i64, code: i64, score: i64, tag: str) -> res[SonarEnvelope, str]
+    uses [Crypto.Rng]
+{
+    let enc: str = pqc_kem_encap(peer_pk)
+    if str_len(enc) < 129 {
+        return Err("short KEM envelope")
+    }
+    let ct: str = sn_split_ct(enc)
+    let ss_hex: str = str_slice(enc, 65, 129)
+    let nonce: bytes[24] = sw_nonce_from_ct(ct)
+    let pulse: str = sn_encode(gen, ident.name, code, score, tag)
+    let key: secret[bytes[32]] = sw_sender_key(ss_hex)
+    let honey: str = honey_encrypt(key, nonce, pulse)
+    let sig: str = pqc_sign(ident.sig_sk, sw_signed_msg(gen, code, honey))
+    return Ok(SonarEnvelope { sender: ident.name, sig_pk: ident.sig_pk, kem_ct: ct, honey_ct: honey, sig: sig, gen: gen, code: code })
+}
+
+pub fn mesh_post(peer: str, env: SonarEnvelope) -> res[str, str]
+    uses [Net.Http]
+{
+    return http_post(str_concat(peer, "/sonar/pulse"), sw_envelope_json(env))
+}
+
+fn main() -> i64
+    uses [IO, Env, Net.Http, Crypto.Rng, FS.Read, FS.Write]
+{
+    let from: str = mesh_arg_str("--from", "seabox-pod-alpha")
+    let peer: str = mesh_arg_str("--peer", "http://127.0.0.1:8787")
+    let decoy_peer: str = mesh_arg_str("--decoy-peer", "")
+    let gen: i64 = mesh_arg_i64("--gen", 1)
+    let code: i64 = mesh_arg_i64("--code", 2)
+    let score: i64 = mesh_arg_i64("--score", 9800)
+    let tag: str = mesh_arg_str("--tag", "intruder")
+    let ident: PodIdentity = pod_load(from)
+    print(str_concat("SONAR_POD ", str_concat(ident.name, str_concat(" kem_pk=", str_concat(str_slice(ident.kem_pk, 0, 8), "...")))))
+    match mesh_peer_kem_pk(peer) {
+        Ok(peer_pk) => {
+            match mesh_build_envelope(ident, peer_pk, gen, code, score, tag) {
+                Ok(env) => {
+                    match mesh_post(peer, env) {
+                        Ok(ack) => print(str_concat("SONAR_ACK peer=", str_concat(peer, str_concat(" ", ack)))),
+                        Err(e) => print(str_concat("SONAR_SEND_ERROR ", e)),
+                    }
+                    if str_len(decoy_peer) > 0 {
+                        match mesh_post(decoy_peer, env) {
+                            Ok(ack) => print(str_concat("SONAR_DECOY peer=", str_concat(decoy_peer, str_concat(" ", ack)))),
+                            Err(e) => print(str_concat("SONAR_DECOY_ERROR ", e)),
+                        }
+                    }
+                    return 0
+                }
+                Err(e) => print(str_concat("SONAR_BUILD_ERROR ", e)),
+            }
+        }
+        Err(e) => print(str_concat("SONAR_HELLO_ERROR ", e)),
+    }
+    return 1
+}
