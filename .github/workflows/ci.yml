@@ -95,7 +95,7 @@ jobs:
           yant run src/lure.yant | grep "LURE"
       - name: Smoke-test live Aquarium HTTP and WebSocket
         run: |
-          yant run src/serve.yant -- --port 8787 --max-conns 3 --max-frames 2 > /tmp/aquarium-server.txt 2>&1 &
+          yant run --manifest yant.toml src/serve.yant -- --port 8787 --max-conns 3 --max-frames 2 > /tmp/aquarium-server.txt 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
