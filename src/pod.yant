@@ -48,10 +48,10 @@ pub fn pod_load(name: str) -> PodIdentity
     let sig: str = pod_load_or_create(name, "sig")
     return PodIdentity {
         name: name,
-        kem_pk: sn_split_pk(kem),
-        kem_sk: sn_split_sk(kem),
-        sig_pk: sn_split_pk(sig),
-        sig_sk: sn_split_sk(sig),
+        kem_pk: split_pk(kem),
+        kem_sk: split_sk(kem),
+        sig_pk: split_pk(sig),
+        sig_sk: split_sk(sig),
     }
 }
 

@@ -63,7 +63,7 @@ Cross-machine pods bind a routable address (`--host 0.0.0.0`) and list each peer
 | **4. Multi-Swimmer School** | [`src/school.yant`](src/school.yant) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
 | **5. Immune System & Lure** | [`src/immune.yant`](src/immune.yant) + [`src/lure.yant`](src/lure.yant) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
 | **6. Live Aquarium Dashboard** | [`src/aquarium.yant`](src/aquarium.yant) + [`src/serve.yant`](src/serve.yant) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
-| **7. Private Sonar Dialect** | [`src/sonar.yant`](src/sonar.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and proves `sn_clamp_bps` |
+| **7. Sonar Bridge (`yantna/sonar` dependency)** | [`src/sonar_bridge.yant`](src/sonar_bridge.yant) ([`yantna/sonar`](https://github.com/yantna/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and delegates the dialect to the signed `sonar` package (`make_frame`/`encode_pulse`/`check_intent_match`) |
 | **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.yant`](src/ocean.yant) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
 | **9. Multi-Model Consensus** | [`src/consensus.yant`](src/consensus.yant) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
 | **10. Verifiable Self-Healing Playbooks** | [`src/healer.yant`](src/healer.yant) | Pure `uses []` (`pure module`) — issues single-use `linear struct HealTicket` (`E219_USE_AFTER_MOVE`), executes & verifies post-heal stress vitals, triggers automatic rollback if stress does not drop within 3 ticks, and proves `hl_clamp_ticks` (`1..=10`) |
@@ -123,17 +123,17 @@ yant check --manifest yant.toml
 yant check src/serve.yant
 
 # 2. Confirm all pure organs are 100% pure (zero side effects)
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar_bridge.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant audit "$f"
 done
 
 # 3. Run unit tests across all 12 pure organs
-for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
+for f in src/brain.yant src/life.yant src/immune.yant src/evolve.yant src/school.yant src/aquarium.yant src/sonar_bridge.yant src/ocean.yant src/consensus.yant src/healer.yant src/daemon.yant src/websocket.yant; do
   yant test --ai "$f"
 done
 
 # 4. Formally emit SMT-LIB2 proof obligations
-for f in src/brain.yant src/life.yant src/evolve.yant src/sonar.yant src/ocean.yant src/healer.yant src/daemon.yant; do
+for f in src/brain.yant src/life.yant src/evolve.yant src/sonar_bridge.yant src/ocean.yant src/healer.yant src/daemon.yant; do
   yant prove --emit-smt2 "$f"
 done
 

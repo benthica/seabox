@@ -1,5 +1,6 @@
 mod sonar_mesh
 import sonar
+import sonar_bridge
 import sonar_wire
 import pod
 import daemon
@@ -66,10 +67,10 @@ pub fn mesh_build_envelope(ident: PodIdentity, peer_pk: str, gen: i64, code: i64
     if str_len(enc) < 129 {
         return Err("short KEM envelope")
     }
-    let ct: str = sn_split_ct(enc)
+    let ct: str = split_ct(enc)
     let ss_hex: str = str_slice(enc, 65, 129)
     let nonce: bytes[24] = sw_nonce_from_ct(ct)
-    let pulse: str = sn_encode(gen, ident.name, code, score, tag)
+    let pulse: str = sb_encode(gen, ident.name, code, score, tag)
     let key: secret[bytes[32]] = sw_sender_key(ss_hex)
     let honey: str = honey_encrypt(key, nonce, pulse)
     let sig: str = pqc_sign(ident.sig_sk, sw_signed_msg(gen, code, honey))

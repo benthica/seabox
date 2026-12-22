@@ -1,5 +1,7 @@
 mod brain
 
+import kala
+
 // Telemetry snapshot from one capability-bounded channel inside Seabox.
 pub struct ChannelMetric {
     cpu_pct: f64,
@@ -419,4 +421,57 @@ pub fn test_learn_healthy_lowers_score() -> unit {
     let s1: f64 = anomaly_score_g(g1, m)
     assert(s1 >= 0.0)
     assert(s1 < s0)
+}
+
+// Kala-backed calibration of the raw anomaly score: fit a tiny linear model
+// to the identity anchors (0 -> 0, 1 -> 1) with contract-checked SGD steps.
+pub fn calibrated_score(raw: f64) -> f64
+    pre raw >= 0.0 && raw <= 1.0
+    post (out) => out >= 0.0 && out <= 1.0
+{
+    let mut model: LinearModel = init_linear()
+    let mut i: i64 = 0
+    while i < 24 {
+        model = sgd_step_linear(model, 0.0, 0.0, 1.0, 1.0, 0.25)
+        i = i + 1
+    }
+    let out: f64 = predict_linear(model, raw)
+    if out < 0.0 { return 0.0 }
+    if out > 1.0 { return 1.0 }
+    return out
+}
+
+// Compact risk report: raw score, Kala-calibrated score, and the settled action
+// ("UNCERTAIN" when confidence is below the 0.80 escalation threshold).
+pub fn risk_report(g: SwimmerGenome, m: ChannelMetric) -> str {
+    let raw: f64 = anomaly_score_g(g, m)
+    let cal: f64 = calibrated_score(raw)
+    let decision: uncertain[SwimmerAction] = decide_g(g, m)
+    let action: str = match settle(decision, 0.80) {
+        Some(a) => action_label(a),
+        None => "UNCERTAIN",
+    }
+    let p1: str = str_concat("risk raw=", f64_to_str(raw))
+    let p2: str = str_concat(p1, str_concat(" calibrated=", f64_to_str(cal)))
+    return str_concat(p2, str_concat(" action=", action))
+}
+
+pub fn test_calibrated_score_bounds() -> unit {
+    assert(calibrated_score(0.0) >= 0.0)
+    assert(calibrated_score(1.0) <= 1.0)
+    let mid: f64 = calibrated_score(0.5)
+    assert(mid > 0.0 && mid < 1.0)
+}
+
+pub fn test_risk_report_is_structured() -> unit {
+    let m: ChannelMetric = ChannelMetric {
+        cpu_pct: 95.0,
+        err_rate: 0.25,
+        latency_ms: 1400.0,
+        req_per_sec: 4800.0,
+    }
+    let r: str = risk_report(default_genome(), m)
+    assert(str_starts_with(r, "risk raw="))
+    assert(str_contains(r, "calibrated="))
+    assert(str_contains(r, "action="))
 }

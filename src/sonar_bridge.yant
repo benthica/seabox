@@ -1,0 +1,58 @@
+mod sonar_bridge
+
+import sonar
+
+// Seabox-specific glue over the real Sonar package (yantna/sonar).
+// The protocol itself lives in the dependency; this module only maps
+// Seabox policy concepts (consensus strings, intent codes) onto its API.
+
+// Map a Seabox consensus verdict to a Sonar intent code.
+pub fn sb_consensus_to_code(consensus: str) -> i64 {
+    if str_eq(consensus, "SCHOOL_HEALTHY") { return 0 }
+    if str_eq(consensus, "SCOUT_THROTTLE") { return 1 }
+    if str_eq(consensus, "GUARDIAN_QUARANTINE") { return 2 }
+    return 3
+}
+
+// Encode a Seabox pulse with Sonar's dialect encoder.
+pub fn sb_encode(gen: i64, pod_seed: str, code: i64, score_bps: i64, tag: str) -> str {
+    let frame: SonarFrame = make_frame(gen, intent_from_code(code), score_bps, tag)
+    return encode_pulse(frame, pod_seed)
+}
+
+// Verify the sigil + lexicon token of a pulse for a given generation, pod and intent.
+// Mirrors Sonar's own intent check without exposing frame internals.
+pub fn sb_verify(pulse: str, gen: i64, pod_seed: str, code: i64) -> bool {
+    if str_len(pulse) < 12 { return false }
+    let sigil: str = str_slice(pulse, 0, 1)
+    let token4: str = str_slice(pulse, 1, 5)
+    return check_intent_match(sigil, token4, gen, pod_seed, intent_from_code(code))
+}
+
+// Human-readable translation of a Seabox pulse.
+pub fn sb_rosetta(gen: i64, code: i64, score_bps: i64, tag: str) -> str {
+    return translate_human(make_frame(gen, intent_from_code(code), score_bps, tag))
+}
+
+pub fn sb_split_pk(kp: str) -> str { return split_pk(kp) }
+pub fn sb_split_sk(kp: str) -> str { return split_sk(kp) }
+pub fn sb_split_ct(enc: str) -> str { return split_ct(enc) }
+
+pub fn test_sb_pulse_roundtrip() {
+    let p1: str = sb_encode(1, "seabox-pod-alpha", 2, 9800, "intruder")
+    let p2: str = sb_encode(2, "seabox-pod-alpha", 2, 9800, "intruder")
+    assert(sb_verify(p1, 1, "seabox-pod-alpha", 2))
+    assert(!sb_verify(p2, 1, "seabox-pod-alpha", 2))
+    assert(sb_verify(p2, 2, "seabox-pod-alpha", 2))
+    assert(!sb_verify(p1, 1, "seabox-pod-alpha", 1))
+}
+
+pub fn test_sb_rosetta() {
+    assert_str_eq(sb_rosetta(1, 2, 9800, "intruder"), "[gen=1] QUARANTINE score=9800bps tag=intruder")
+}
+
+pub fn test_sb_consensus_mapping() {
+    assert(sb_consensus_to_code("SCHOOL_HEALTHY") == 0)
+    assert(sb_consensus_to_code("GUARDIAN_QUARANTINE") == 2)
+    assert(sb_consensus_to_code("unknown") == 3)
+}
