@@ -10,6 +10,18 @@
 
 Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Yant's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, and renders a live **SVG Aquarium Dashboard**. v0.8 adds a persistent, gracefully stoppable channel patrol daemon and a live HTTP/WebSocket feed.
 
+## v0.9 Production Deception Sensor & Active Tarpit
+
+Seabox v0.9 layers an air-gapped honeypot sensor, adaptive non-blocking tarpit scheduler, `sonar` PQC/Ratchet threat pulse broadcaster, and SQLite WAL sink formatter on top of v0.8:
+
+- **`src/sensor.yant` (pure `uses []`)**: Detects high-signal honeypot routes (`/.env`, `/wp-login.php`, `/admin/keys`, `/api/v1/secrets`), plants compiler-tracked `canary[str]` decoy tokens, scores scanner aggressiveness (`0..10000` bps), and computes non-blocking adaptive tarpit drip schedules.
+- **`src/tarpit_alert.yant` (`Deception.Alert`, `Crypto.Rng`)**: Fires `deception_alert(...)` on tripped canary probes and seals a forward-secret `sonar` threat pulse with `X-Wing` KEM + Honey Encryption + `ML-DSA-65` signature + acoustic ratchet rotation.
+- **`src/sqlite_sink.yant` (pure `uses []`)**: Emits SQLite WAL PRAGMAs, `CREATE TABLE IF NOT EXISTS sensor_events`, parameterized `INSERT` templates for direct `FFI("sqlite")` binding, SQL-injection-proof escaped `INSERT` rows (for `./memory/sensor_events.sql`), and structured JSONL telemetry.
+- **`src/sensor_demo.yant`**: Runnable end-to-end demo keeping `Deception.Alert` strictly air-gapped from `FS.Write` (`E226`):
+  ```bash
+  yant run --manifest yant.toml src/sensor_demo.yant
+  ```
+
 ## v0.8 Daemon and Live Aquarium
 
 Run a bounded daemon patrol for local verification, or omit `--ticks` for continuous operation. The daemon discovers channel files with `fs_list_dir("./channels/")`, ignores non-JSON/path-traversal entries, reports quarantined channels, and supports SIGINT shutdown. `--leak-check` prints the remaining Perceus RC string count and exits nonzero if it is not zero.

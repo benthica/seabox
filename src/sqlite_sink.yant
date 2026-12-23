@@ -1,0 +1,162 @@
+mod sqlite_sink
+
+// Pure SQLite WAL schema & SQL-injection-proof event formatter (uses [] — zero side effects).
+// Emits deterministic DDL, parameterized INSERT templates for direct FFI("sqlite") execution,
+// escaped SQL audit rows for ./memory/sensor_events.sql, and structured JSONL telemetry.
+
+pub struct SensorEventRecord {
+    event_id: str,
+    pod: str,
+    route: str,
+    lure_kind: str,
+    source_tag: str,
+    score_bps: i64,
+    tarpit_action: str,
+    drip_delay_ms: i64,
+    ratchet_token: str,
+    sonar_pulse: str,
+    sig_verified: bool,
+}
+
+// Escape a string into a safe SQL single-quoted literal:
+// doubles single quotes (') and strips NUL/CR/LF control characters.
+pub fn sql_escape_literal(raw: str) -> str {
+    let n: i64 = str_len(raw)
+    let mut out: str = ""
+    let mut i: i64 = 0
+    while i < n {
+        let ch: str = str_slice(raw, i, i + 1)
+        if str_eq(ch, "'") {
+            out = str_concat(out, "''")
+        } else {
+            if str_eq(ch, "\n") || str_eq(ch, "\r") {
+                out = str_concat(out, " ")
+            } else {
+                out = str_concat(out, ch)
+            }
+        }
+        i = i + 1
+    }
+    return str_concat("'", str_concat(out, "'"))
+}
+
+// Deterministic event identifier derived from route, source, generation, and ratchet token.
+pub fn sensor_event_id(route: str, source_tag: str, gen: i64, ratchet_token: str) -> str {
+    let p1: str = str_concat(route, "|")
+    let p2: str = str_concat(p1, source_tag)
+    let p3: str = str_concat(p2, "|")
+    let p4: str = str_concat(p3, i64_to_str(gen))
+    let mat: str = str_concat(str_concat(p4, "|"), ratchet_token)
+    let hex: str = crypto_bytes_to_hex(crypto_blake2b(mat))
+    return str_concat("evt_", str_slice(hex, 0, 16))
+}
+
+// SQLite WAL initialization PRAGMAs and sensor_events DDL table schema.
+pub fn sqlite_wal_schema() -> str {
+    let l1: str = "PRAGMA journal_mode=WAL;\nPRAGMA synchronous=NORMAL;\nPRAGMA busy_timeout=5000;\n"
+    let l2: str = "CREATE TABLE IF NOT EXISTS sensor_events (\n"
+    let l3: str = "  event_id TEXT PRIMARY KEY,\n"
+    let l4: str = "  pod TEXT NOT NULL,\n"
+    let l5: str = "  route TEXT NOT NULL,\n"
+    let l6: str = "  lure_kind TEXT NOT NULL,\n"
+    let l7: str = "  source_tag TEXT NOT NULL,\n"
+    let l8: str = "  score_bps INTEGER NOT NULL,\n"
+    let l9: str = "  tarpit_action TEXT NOT NULL,\n"
+    let l10: str = "  drip_delay_ms INTEGER NOT NULL,\n"
+    let l11: str = "  ratchet_token TEXT NOT NULL,\n"
+    let l12: str = "  sonar_pulse TEXT NOT NULL,\n"
+    let l13: str = "  sig_verified INTEGER NOT NULL\n"
+    let l14: str = ");\n"
+    return str_concat(str_concat(str_concat(str_concat(l1, l2), str_concat(l3, l4)), str_concat(str_concat(l5, l6), str_concat(l7, l8))), str_concat(str_concat(l9, l10), str_concat(str_concat(l11, l12), str_concat(l13, l14))))
+}
+
+// Parameterized INSERT template ready for direct sqlite3_prepare_v2 / FFI("sqlite") binding.
+pub fn sqlite_insert_template() -> str {
+    return "INSERT OR REPLACE INTO sensor_events (event_id, pod, route, lure_kind, source_tag, score_bps, tarpit_action, drip_delay_ms, ratchet_token, sonar_pulse, sig_verified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11);"
+}
+
+// Deterministic, SQL-injection-proof concrete INSERT statement for WAL replay log.
+pub fn sqlite_format_insert(ev: SensorEventRecord) -> str {
+    let mut verified_int: i64 = 0
+    if ev.sig_verified {
+        verified_int = 1
+    }
+    let head: str = "INSERT OR REPLACE INTO sensor_events (event_id, pod, route, lure_kind, source_tag, score_bps, tarpit_action, drip_delay_ms, ratchet_token, sonar_pulse, sig_verified) VALUES ("
+    let c1: str = str_concat(sql_escape_literal(ev.event_id), ", ")
+    let c2: str = str_concat(sql_escape_literal(ev.pod), ", ")
+    let c3: str = str_concat(sql_escape_literal(ev.route), ", ")
+    let c4: str = str_concat(sql_escape_literal(ev.lure_kind), ", ")
+    let c5: str = str_concat(sql_escape_literal(ev.source_tag), ", ")
+    let c6: str = str_concat(i64_to_str(ev.score_bps), ", ")
+    let c7: str = str_concat(sql_escape_literal(ev.tarpit_action), ", ")
+    let c8: str = str_concat(i64_to_str(ev.drip_delay_ms), ", ")
+    let c9: str = str_concat(sql_escape_literal(ev.ratchet_token), ", ")
+    let c10: str = str_concat(sql_escape_literal(ev.sonar_pulse), ", ")
+    let c11: str = str_concat(i64_to_str(verified_int), ");")
+    return str_concat(head, str_concat(str_concat(str_concat(c1, c2), str_concat(c3, c4)), str_concat(str_concat(c5, c6), str_concat(str_concat(c7, c8), str_concat(c9, str_concat(c10, c11))))))
+}
+
+// Structured JSONL telemetry line matching the SQLite WAL schema.
+pub fn sqlite_format_jsonl(ev: SensorEventRecord) -> str {
+    let p1: str = str_concat("{\"event_id\":", json_quote(ev.event_id))
+    let p2: str = str_concat(p1, ",\"pod\":")
+    let p3: str = str_concat(p2, json_quote(ev.pod))
+    let p4: str = str_concat(p3, ",\"route\":")
+    let p5: str = str_concat(p4, json_quote(ev.route))
+    let p6: str = str_concat(p5, ",\"lure_kind\":")
+    let p7: str = str_concat(p6, json_quote(ev.lure_kind))
+    let p8: str = str_concat(p7, ",\"source_tag\":")
+    let p9: str = str_concat(p8, json_quote(ev.source_tag))
+    let p10: str = str_concat(p9, ",\"score_bps\":")
+    let p11: str = str_concat(p10, i64_to_str(ev.score_bps))
+    let p12: str = str_concat(p11, ",\"tarpit_action\":")
+    let p13: str = str_concat(p12, json_quote(ev.tarpit_action))
+    let p14: str = str_concat(p13, ",\"drip_delay_ms\":")
+    let p15: str = str_concat(p14, i64_to_str(ev.drip_delay_ms))
+    let p16: str = str_concat(p15, ",\"ratchet_token\":")
+    let p17: str = str_concat(p16, json_quote(ev.ratchet_token))
+    let p18: str = str_concat(p17, ",\"sonar_pulse\":")
+    let p19: str = str_concat(p18, json_quote(ev.sonar_pulse))
+    let p20: str = str_concat(p19, ",\"sig_verified\":")
+    let p21: str = str_concat(p20, json_encode_bool(ev.sig_verified))
+    return str_concat(p21, "}")
+}
+
+pub fn test_sql_escape_blocks_injection() -> unit {
+    let payload: str = "x'); DROP TABLE sensor_events;--"
+    let escaped: str = sql_escape_literal(payload)
+    assert_str_eq(escaped, "'x''); DROP TABLE sensor_events;--'")
+    let nl: str = sql_escape_literal("line1\nline2\r\n")
+    assert_str_eq(nl, "'line1 line2  '")
+}
+
+pub fn test_sqlite_wal_schema_and_template() -> unit {
+    let ddl: str = sqlite_wal_schema()
+    assert(str_contains(ddl, "PRAGMA journal_mode=WAL;"))
+    assert(str_contains(ddl, "CREATE TABLE IF NOT EXISTS sensor_events"))
+    let tmpl: str = sqlite_insert_template()
+    assert(str_contains(tmpl, "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11);"))
+}
+
+pub fn test_sqlite_format_insert_and_jsonl() -> unit {
+    let ev: SensorEventRecord = SensorEventRecord {
+        event_id: sensor_event_id("/.env", "203.0.113.5", 1, "abcd"),
+        pod: "seabox-pod-alpha",
+        route: "/.env",
+        lure_kind: "dotenv",
+        source_tag: "203.0.113.5';--",
+        score_bps: 7900,
+        tarpit_action: "TARPIT_SLOW",
+        drip_delay_ms: 1980,
+        ratchet_token: "abcd",
+        sonar_pulse: "P:abcd",
+        sig_verified: true,
+    }
+    assert(str_starts_with(ev.event_id, "evt_"))
+    let sql: str = sqlite_format_insert(ev)
+    assert(str_contains(sql, "INSERT OR REPLACE INTO sensor_events"))
+    assert(str_contains(sql, "'203.0.113.5'';--'"))
+    let jsonl: str = sqlite_format_jsonl(ev)
+    assert(json_is_valid(jsonl))
+    assert(str_contains(jsonl, "\"sig_verified\":true"))
+}

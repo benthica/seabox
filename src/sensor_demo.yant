@@ -1,0 +1,87 @@
+mod sensor_demo
+
+import sonar
+import sensor
+import sqlite_sink
+import tarpit_alert
+
+// End-to-end Seabox v0.9 Production Deception Sensor & Active Tarpit demo.
+// Proves: honeypot detection -> canary[str] lure -> non-blocking tarpit schedule
+// -> Deception.Alert + Sonar PQC (X-Wing + ML-DSA-65 + Ratchet) -> SQLite WAL sink.
+// Note: Under Yant's E226 lure air-gap rule, a Deception.Alert entrypoint cannot
+// hold FS.Write("./memory/*") directly; it emits deterministic SQLite WAL SQL and
+// JSONL telemetry for piping into a separate sink process (e.g. > ./memory/sensor_events.sql).
+
+fn main() -> i64
+    uses [IO, Deception.Alert, Crypto.Rng]
+{
+    let pod_seed: str = "seabox-pod-alpha"
+    let gen: i64 = 1
+    let receiver_kem: XWingKeyPair = crypto_xwing_keygen()
+    let wrong_kem: XWingKeyPair = crypto_xwing_keygen()
+    let sender_sig: MlDsa65KeyPair = crypto_mldsa65_keygen()
+    let nonce: bytes[24] = csprng_bytes()
+    let rt0: RatchetState = ratchet_init(pod_seed)
+
+    print("=== Seabox v0.9 — Production Deception Sensor & Active Tarpit ===")
+
+    // Benign route check (must NOT trip honeypot).
+    let benign: SensorProbe = sensor_inspect("/status", "GET", "127.0.0.1", 0, false, gen)
+    print(str_concat("benign_route_matched: ", json_encode_bool(benign.matched)))
+
+    // Probe 1: /.env scanner
+    let p1: SensorProbe = sensor_inspect("/.env?leak=1", "GET", "203.0.113.42", 1, true, gen)
+    let rt1: RatchetState = ratchet_next(rt0, p1.route)
+
+    // Probe 2: /api/v1/secrets aggressive probe with SQL-injection attempt in source tag
+    let p2: SensorProbe = sensor_inspect("/api/v1/secrets", "POST", "198.51.100.9'; DROP TABLE sensor_events;--", 4, true, gen)
+    let rt2: RatchetState = ratchet_next(rt1, p2.route)
+
+    let mut sql_log: str = sqlite_wal_schema()
+    sql_log = str_concat(sql_log, "-- Parameterized template: ")
+    sql_log = str_concat(sql_log, str_concat(sqlite_insert_template(), "\n"))
+
+    match emit_canary_threat_pulse(pod_seed, p1, "203.0.113.42", 1, gen, rt1, receiver_kem, wrong_kem, sender_sig, nonce) {
+        Ok(b1) => {
+            print(str_concat("probe1_route: ", b1.route))
+            print(str_concat("probe1_lure: ", b1.lure_kind))
+            print(str_concat("probe1_score_bps: ", i64_to_str(b1.score_bps)))
+            print(str_concat("probe1_tarpit: ", str_concat(b1.tarpit_action, str_concat(" drip_ms=", str_concat(i64_to_str(b1.drip_delay_ms), str_concat(" chunks=", i64_to_str(b1.max_chunks)))))))
+            print(str_concat("probe1_ratchet_tok: ", b1.ratchet_token))
+            print(str_concat("probe1_rosetta: ", b1.rosetta))
+            print(str_concat("probe1_mldsa65_ok: ", json_encode_bool(b1.sig_verified)))
+            print(str_concat("probe1_peer_ok: ", json_encode_bool(b1.peer_decoded_ok)))
+            print(str_concat("probe1_decoy_ok: ", json_encode_bool(b1.outsider_decoy_ok)))
+            print(str_concat("probe1_jsonl: ", b1.jsonl_line))
+            sql_log = str_concat(sql_log, str_concat(b1.sql_insert, "\n"))
+        }
+        Err(e) => {
+            print(str_concat("probe1_error: ", e))
+            return 1
+        }
+    }
+
+    match emit_canary_threat_pulse(pod_seed, p2, "198.51.100.9'; DROP TABLE sensor_events;--", 4, gen, rt2, receiver_kem, wrong_kem, sender_sig, nonce) {
+        Ok(b2) => {
+            print(str_concat("probe2_route: ", b2.route))
+            print(str_concat("probe2_lure: ", b2.lure_kind))
+            print(str_concat("probe2_score_bps: ", i64_to_str(b2.score_bps)))
+            print(str_concat("probe2_tarpit: ", str_concat(b2.tarpit_action, str_concat(" drip_ms=", str_concat(i64_to_str(b2.drip_delay_ms), str_concat(" chunks=", i64_to_str(b2.max_chunks)))))))
+            print(str_concat("probe2_ratchet_tok: ", b2.ratchet_token))
+            print(str_concat("probe2_rosetta: ", b2.rosetta))
+            print(str_concat("probe2_mldsa65_ok: ", json_encode_bool(b2.sig_verified)))
+            print(str_concat("probe2_peer_ok: ", json_encode_bool(b2.peer_decoded_ok)))
+            print(str_concat("probe2_decoy_ok: ", json_encode_bool(b2.outsider_decoy_ok)))
+            print(str_concat("probe2_jsonl: ", b2.jsonl_line))
+            sql_log = str_concat(sql_log, str_concat(b2.sql_insert, "\n"))
+        }
+        Err(e) => {
+            print(str_concat("probe2_error: ", e))
+            return 1
+        }
+    }
+
+    print("--- SQLITE WAL SINK OUTPUT ---")
+    print(sql_log)
+    return 0
+}

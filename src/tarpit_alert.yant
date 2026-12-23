@@ -1,0 +1,131 @@
+mod tarpit_alert
+
+import sonar
+import sonar_bridge
+import sonar_wire
+import sensor
+import sqlite_sink
+
+// Production Deception Alert & Sonar PQC Broadcast layer.
+// Wires Deception.Alert + canary[str] lure detection + X-Wing KEM + ML-DSA-65
+// + Honey Encryption + Forward-Secrecy Acoustic Ratchet across pods.
+
+pub struct AlertBroadcast {
+    route: str,
+    lure_kind: str,
+    score_bps: i64,
+    tarpit_action: str,
+    drip_delay_ms: i64,
+    max_chunks: i64,
+    total_hold_ms: i64,
+    ratchet_step: i64,
+    ratchet_token: str,
+    sonar_pulse: str,
+    rosetta: str,
+    honey_ct: str,
+    sig_verified: bool,
+    peer_decoded_ok: bool,
+    outsider_decoy_ok: bool,
+    sql_insert: str,
+    jsonl_line: str,
+}
+
+// Map scanner risk score to a Sonar intent code.
+pub fn alert_intent_code(score_bps: i64) -> i64 {
+    if score_bps >= 9000 { return 2 } // QUARANTINE
+    if score_bps >= 6000 { return 1 } // THROTTLE
+    return 0                          // HEALTHY / OBSERVE
+}
+
+// Trigger Deception.Alert and encode a forward-secret, PQC-sealed Sonar threat pulse.
+pub fn emit_canary_threat_pulse(
+    pod_seed: str,
+    probe: SensorProbe,
+    source_tag: str,
+    prior_hits: i64,
+    gen: i64,
+    rt_next: RatchetState,
+    receiver_kem: XWingKeyPair,
+    wrong_kem: XWingKeyPair,
+    sender_sig: MlDsa65KeyPair,
+    nonce: bytes[24],
+) -> res[AlertBroadcast, str]
+    uses [Deception.Alert, Crypto.Rng]
+{
+    if !probe.matched {
+        return Err("probe did not match a honeypot route")
+    }
+
+    // 1. Fire compiler-tracked Deception.Alert & plant air-gapped canary[str] decoy.
+    let _decoy_canary: canary[str] = sensor_plant_canary(probe.route, source_tag, gen)
+    let alert_tag: str = str_concat("seabox-canary:", str_concat(probe.lure_kind, str_concat(":", probe.route)))
+    deception_alert(alert_tag)
+
+    // 2. Compute non-blocking tarpit drip schedule.
+    let plan: TarpitPlan = sensor_tarpit_schedule(probe.score_bps, prior_hits)
+
+    // 3. Advance Sonar forward-secrecy token & encode dialect pulse.
+    let code: i64 = alert_intent_code(probe.score_bps)
+    let rt_tok: str = ratchet_pulse_token(rt_next, code)
+    let pulse: str = sb_encode(gen, pod_seed, code, probe.score_bps, probe.lure_kind)
+    let rosetta: str = sb_rosetta(gen, code, probe.score_bps, probe.lure_kind)
+
+    // 4. Seal pulse with X-Wing KEM + Honey Encryption + ML-DSA-65 signature.
+    match crypto_xwing_encapsulate(receiver_kem.public_key) {
+        Ok(enc) => {
+            let honey_ct: str = honey_encrypt(enc.shared_secret, nonce, pulse)
+            match crypto_mldsa65_sign(sender_sig.private_key, honey_ct) {
+                Ok(sig) => {
+                    let sig_ok: bool = crypto_mldsa65_verify(sender_sig.public_key, honey_ct, sig)
+
+                    // Authorized pod peer opens the envelope cleanly.
+                    let peer_ss: secret[bytes[32]] = crypto_xwing_decapsulate(receiver_kem.private_key, enc.ciphertext)
+                    let peer_pulse: str = honey_decrypt(peer_ss, nonce, honey_ct, sw_decoy_prefix())
+                    let peer_ok: bool = str_eq(peer_pulse, pulse)
+
+                    // Wrong-key outsider receives deterministic Honey decoy (zero error oracle).
+                    let wrong_ss: secret[bytes[32]] = crypto_xwing_decapsulate(wrong_kem.private_key, enc.ciphertext)
+                    let decoy: str = honey_decrypt(wrong_ss, nonce, honey_ct, sw_decoy_prefix())
+                    let decoy_ok: bool = str_starts_with(decoy, sw_decoy_prefix()) && !str_eq(decoy, pulse)
+
+                    // 5. Format deterministic SQLite WAL INSERT + JSONL telemetry.
+                    let ev_id: str = sensor_event_id(probe.route, source_tag, gen, rt_tok)
+                    let rec: SensorEventRecord = SensorEventRecord {
+                        event_id: ev_id,
+                        pod: pod_seed,
+                        route: probe.route,
+                        lure_kind: probe.lure_kind,
+                        source_tag: source_tag,
+                        score_bps: probe.score_bps,
+                        tarpit_action: plan.action,
+                        drip_delay_ms: plan.drip_delay_ms,
+                        ratchet_token: rt_tok,
+                        sonar_pulse: pulse,
+                        sig_verified: sig_ok,
+                    }
+                    return Ok(AlertBroadcast {
+                        route: probe.route,
+                        lure_kind: probe.lure_kind,
+                        score_bps: probe.score_bps,
+                        tarpit_action: plan.action,
+                        drip_delay_ms: plan.drip_delay_ms,
+                        max_chunks: plan.max_chunks,
+                        total_hold_ms: plan.total_hold_ms,
+                        ratchet_step: rt_next.step,
+                        ratchet_token: rt_tok,
+                        sonar_pulse: pulse,
+                        rosetta: rosetta,
+                        honey_ct: honey_ct,
+                        sig_verified: sig_ok,
+                        peer_decoded_ok: peer_ok,
+                        outsider_decoy_ok: decoy_ok,
+                        sql_insert: sqlite_format_insert(rec),
+                        jsonl_line: sqlite_format_jsonl(rec),
+                    })
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(e) => return Err(e),
+    }
+}
