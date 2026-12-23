@@ -1,0 +1,251 @@
+mod sensor
+
+// Pure honeypot route detector, canary[str] decoy planter, scanner scorer,
+// and non-blocking adaptive tarpit scheduler (uses [] — zero side effects).
+
+pub struct SensorProbe {
+    matched: bool,
+    route: str,
+    lure_kind: str,
+    score_bps: i64,
+    pow_difficulty: i64,
+    decoy_tag: str,
+}
+
+pub struct TarpitPlan {
+    drip_delay_ms: i64,
+    max_chunks: i64,
+    chunk_bytes: i64,
+    total_hold_ms: i64,
+    pow_difficulty: i64,
+    action: str,
+}
+
+// Strip query string ("?...") from an HTTP request path.
+pub fn sensor_normalize_path(raw_path: str) -> str {
+    let n: i64 = str_len(raw_path)
+    let mut i: i64 = 0
+    while i < n {
+        if str_eq(str_slice(raw_path, i, i + 1), "?") {
+            return str_slice(raw_path, 0, i)
+        }
+        i = i + 1
+    }
+    return raw_path
+}
+
+// Detect known high-signal honeypot routes.
+pub fn sensor_is_honeypot_route(raw_path: str) -> bool {
+    let p: str = sensor_normalize_path(raw_path)
+    if str_eq(p, "/.env") { return true }
+    if str_eq(p, "/wp-login.php") { return true }
+    if str_eq(p, "/admin/keys") { return true }
+    if str_eq(p, "/api/v1/secrets") { return true }
+    return false
+}
+
+// Classify which lure archetype matches a honeypot route.
+pub fn sensor_lure_kind(raw_path: str) -> str {
+    let p: str = sensor_normalize_path(raw_path)
+    if str_eq(p, "/.env") { return "dotenv" }
+    if str_eq(p, "/wp-login.php") { return "wp_login" }
+    if str_eq(p, "/admin/keys") { return "admin_keys" }
+    if str_eq(p, "/api/v1/secrets") { return "api_secrets" }
+    return "none"
+}
+
+// Clamp scanner aggressiveness score to [0, 10000] basis points.
+pub fn sensor_clamp_score_bps(score: i64) -> i64
+    post (out) => out >= 0 && out <= 10000
+{
+    if score < 0 { return 0 }
+    if score > 10000 { return 10000 }
+    return score
+}
+
+// Clamp per-chunk non-blocking tarpit drip delay to [50, 10000] ms.
+pub fn sensor_clamp_drip_ms(ms: i64) -> i64
+    post (out) => out >= 50 && out <= 10000
+{
+    if ms < 50 { return 50 }
+    if ms > 10000 { return 10000 }
+    return ms
+}
+
+// Score scanner aggressiveness in basis points [0..10000].
+pub fn sensor_score_probe_bps(raw_path: str, method: str, prior_hits: i64, missing_ua: bool) -> i64
+    post (out) => out >= 0 && out <= 10000
+{
+    if !sensor_is_honeypot_route(raw_path) {
+        return 0
+    }
+    let kind: str = sensor_lure_kind(raw_path)
+    let mut base: i64 = 5500
+    if str_eq(kind, "dotenv") { base = 7500 }
+    if str_eq(kind, "wp_login") { base = 6000 }
+    if str_eq(kind, "admin_keys") { base = 8800 }
+    if str_eq(kind, "api_secrets") { base = 9000 }
+
+    if str_eq(method, "POST") {
+        base = base + 500
+    }
+    if missing_ua {
+        base = base + 400
+    }
+    let mut capped_hits: i64 = prior_hits
+    if capped_hits < 0 { capped_hits = 0 }
+    if capped_hits > 10 { capped_hits = 10 }
+    base = base + capped_hits * 150
+    return sensor_clamp_score_bps(base)
+}
+
+// Compute a deterministic, air-gapped decoy credential tag for a tripped route.
+pub fn sensor_decoy_token(raw_path: str, source_tag: str, gen: i64) -> str {
+    let p: str = sensor_normalize_path(raw_path)
+    let material: str = str_concat(str_concat(p, "|"), str_concat(source_tag, str_concat("|", i64_to_str(gen))))
+    let digest: str = crypto_bytes_to_hex(crypto_blake2b(material))
+    return str_concat("sbx_canary_", str_slice(digest, 0, 16))
+}
+
+// Plant a compiler-tracked canary[str] decoy credential (never mixed with real secrets).
+pub fn sensor_plant_canary(raw_path: str, source_tag: str, gen: i64) -> canary[str] {
+    return canary(sensor_decoy_token(raw_path, source_tag, gen))
+}
+
+// Inspect an incoming request and build a SensorProbe verdict.
+pub fn sensor_inspect(raw_path: str, method: str, source_tag: str, prior_hits: i64, missing_ua: bool, gen: i64) -> SensorProbe {
+    let norm: str = sensor_normalize_path(raw_path)
+    let matched: bool = sensor_is_honeypot_route(norm)
+    if !matched {
+        return SensorProbe {
+            matched: false,
+            route: norm,
+            lure_kind: "none",
+            score_bps: 0,
+            pow_difficulty: 0,
+            decoy_tag: "",
+        }
+    }
+    let score: i64 = sensor_score_probe_bps(norm, method, prior_hits, missing_ua)
+    let mut pow_diff: i64 = 1
+    if score >= 7500 { pow_diff = 2 }
+    if score >= 9000 { pow_diff = 3 }
+    return SensorProbe {
+        matched: true,
+        route: norm,
+        lure_kind: sensor_lure_kind(norm),
+        score_bps: score,
+        pow_difficulty: pow_diff,
+        decoy_tag: sensor_decoy_token(norm, source_tag, gen),
+    }
+}
+
+// Compute a non-blocking adaptive tarpit drip schedule from risk score & repeat count.
+// Callers enqueue chunks on a deadline wheel instead of blocking the event loop.
+pub fn sensor_tarpit_schedule(score_bps: i64, prior_hits: i64) -> TarpitPlan {
+    let clamped: i64 = sensor_clamp_score_bps(score_bps)
+    let mut hits: i64 = prior_hits
+    if hits < 0 { hits = 0 }
+    if hits > 20 { hits = 20 }
+
+    let raw_delay: i64 = 150 + (clamped / 5) + (hits * 250)
+    let delay_ms: i64 = sensor_clamp_drip_ms(raw_delay)
+    let mut chunks: i64 = 4
+    let mut bytes_per_chunk: i64 = 16
+    let mut pow_diff: i64 = 0
+    let mut action: str = "PASS"
+
+    if clamped >= 5500 {
+        action = "TARPIT_SLOW"
+        chunks = 8 + hits
+        bytes_per_chunk = 8
+        pow_diff = 1
+    }
+    if clamped >= 8000 {
+        action = "TARPIT_DEEP"
+        chunks = 16 + hits
+        bytes_per_chunk = 4
+        pow_diff = 2
+    }
+    if clamped >= 9200 {
+        action = "QUARANTINE_DRIP"
+        chunks = 24 + hits
+        bytes_per_chunk = 2
+        pow_diff = 3
+    }
+
+    return TarpitPlan {
+        drip_delay_ms: delay_ms,
+        max_chunks: chunks,
+        chunk_bytes: bytes_per_chunk,
+        total_hold_ms: delay_ms * chunks,
+        pow_difficulty: pow_diff,
+        action: action,
+    }
+}
+
+// Render synthetic, air-gapped decoy response body containing the canary token.
+pub fn sensor_lure_body(kind: str, decoy_tag: str) -> str {
+    if str_eq(kind, "dotenv") {
+        return str_concat("APP_ENV=staging\nDB_USER=readonly_audit\nAPI_KEY=", str_concat(decoy_tag, "\n"))
+    }
+    if str_eq(kind, "wp_login") {
+        return str_concat("<html><body><form method=\"POST\"><input name=\"log\" value=\"admin\"/><input name=\"nonce\" value=\"", str_concat(decoy_tag, "\"/></form></body></html>"))
+    }
+    if str_eq(kind, "admin_keys") {
+        return str_concat("{\"keys\":[{\"id\":\"k-staging-01\",\"token\":\"", str_concat(decoy_tag, "\"}]}"))
+    }
+    if str_eq(kind, "api_secrets") {
+        return str_concat("{\"service\":\"vault-mirror\",\"canary_token\":\"", str_concat(decoy_tag, "\"}"))
+    }
+    return "not found"
+}
+
+pub fn test_sensor_detects_honeypot_routes() -> unit {
+    assert(sensor_is_honeypot_route("/.env"))
+    assert(sensor_is_honeypot_route("/.env?v=2"))
+    assert(sensor_is_honeypot_route("/wp-login.php"))
+    assert(sensor_is_honeypot_route("/admin/keys"))
+    assert(sensor_is_honeypot_route("/api/v1/secrets?format=json"))
+    assert(!sensor_is_honeypot_route("/status"))
+    assert(!sensor_is_honeypot_route("/sonar/hello"))
+    assert(!sensor_is_honeypot_route("/"))
+}
+
+pub fn test_sensor_canary_planting_and_scoring() -> unit {
+    let p: SensorProbe = sensor_inspect("/admin/keys", "POST", "198.51.100.7", 3, true, 1)
+    let _c: canary[str] = sensor_plant_canary("/admin/keys", "198.51.100.7", 1)
+    assert(p.matched)
+    assert_str_eq(p.lure_kind, "admin_keys")
+    assert(p.score_bps == 10000)
+    assert(p.pow_difficulty == 3)
+    assert(str_starts_with(p.decoy_tag, "sbx_canary_"))
+    let body: str = sensor_lure_body(p.lure_kind, p.decoy_tag)
+    assert(str_contains(body, p.decoy_tag))
+}
+
+pub fn test_sensor_tarpit_schedule_bounds() -> unit {
+    let low: TarpitPlan = sensor_tarpit_schedule(0, 0)
+    assert_str_eq(low.action, "PASS")
+    assert(low.drip_delay_ms >= 50)
+    assert(low.drip_delay_ms <= 10000)
+
+    let mid: TarpitPlan = sensor_tarpit_schedule(6500, 1)
+    assert_str_eq(mid.action, "TARPIT_SLOW")
+    assert(mid.pow_difficulty == 1)
+
+    let high: TarpitPlan = sensor_tarpit_schedule(9800, 4)
+    assert_str_eq(high.action, "QUARANTINE_DRIP")
+    assert(high.chunk_bytes == 2)
+    assert(high.total_hold_ms == high.drip_delay_ms * high.max_chunks)
+    assert(sensor_clamp_drip_ms(1) == 50)
+    assert(sensor_clamp_drip_ms(99999) == 10000)
+}
+
+pub fn test_sensor_ignores_benign_routes() -> unit {
+    let p: SensorProbe = sensor_inspect("/status", "GET", "127.0.0.1", 0, false, 1)
+    assert(!p.matched)
+    assert_str_eq(p.lure_kind, "none")
+    assert(p.score_bps == 0)
+    assert(p.pow_difficulty == 0)
+}
