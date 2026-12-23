@@ -13,7 +13,7 @@
    - Seal evolved genomes and antibody memory with BLAKE2b-256 and constant-time comparison (`ct_eq`).
    - Keep `Deception.Alert` honeypot lures air-gapped from real secrets (`E225`/`E226`).
    - Gate autonomous decisions through `uncertain[T]` (`E248`) and single-use `linear struct HealTicket` (`E219`).
-4. **Preserve visual assets**: Keep `assets/seabox_banner.jpg` as the `README.md` hero banner (21:9, 16-bit pixel art) and retain `assets/seabox_logo.jpg` for square icon usage.
+4. **Preserve visual assets**: Keep `assets/seabox_banner.jpg` as the `README.md` hero banner (21:9, Capability Keystone blueprint) and retain `assets/seabox_logo.jpg` for square icon usage.
 
 ## Module Map
 
