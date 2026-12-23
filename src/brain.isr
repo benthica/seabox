@@ -1,6 +1,6 @@
 mod brain
 
-import kala
+import shoal
 
 // Telemetry snapshot from one capability-bounded channel inside Seabox.
 pub struct ChannelMetric {
@@ -41,7 +41,7 @@ pub fn default_genome() -> SwimmerGenome {
     }
 }
 
-// Pure integer contract function formally provable via `yant prove --emit-smt2`.
+// Pure integer contract function formally provable via `isurus prove --emit-smt2`.
 pub fn clamp_budget(step: i64, max_steps: i64) -> i64
     pre max_steps >= 1
     post (out) => out >= 0 && out <= max_steps
@@ -51,7 +51,7 @@ pub fn clamp_budget(step: i64, max_steps: i64) -> i64
     return step
 }
 
-// Pure integer weight clamp in basis points [0, 10000], provable via `yant prove`.
+// Pure integer weight clamp in basis points [0, 10000], provable via `isurus prove`.
 pub fn clamp_weight_bps(w: i64) -> i64
     post (out) => out >= 0 && out <= 10000
 {
@@ -423,7 +423,7 @@ pub fn test_learn_healthy_lowers_score() -> unit {
     assert(s1 < s0)
 }
 
-// Kala-backed calibration of the raw anomaly score: fit a tiny linear model
+// Shoal-backed calibration of the raw anomaly score: fit a tiny linear model
 // to the identity anchors (0 -> 0, 1 -> 1) with contract-checked SGD steps.
 pub fn calibrated_score(raw: f64) -> f64
     pre raw >= 0.0 && raw <= 1.0
@@ -441,7 +441,7 @@ pub fn calibrated_score(raw: f64) -> f64
     return out
 }
 
-// Compact risk report: raw score, Kala-calibrated score, and the settled action
+// Compact risk report: raw score, Shoal-calibrated score, and the settled action
 // ("UNCERTAIN" when confidence is below the 0.80 escalation threshold).
 pub fn risk_report(g: SwimmerGenome, m: ChannelMetric) -> str {
     let raw: f64 = anomaly_score_g(g, m)

@@ -8,7 +8,7 @@ import tarpit_alert
 // End-to-end Seabox v0.9 Production Deception Sensor & Active Tarpit demo.
 // Proves: honeypot detection -> canary[str] lure -> non-blocking tarpit schedule
 // -> Deception.Alert + Sonar PQC (X-Wing + ML-DSA-65 + Ratchet) -> SQLite WAL sink.
-// Note: Under Yant's E226 lure air-gap rule, a Deception.Alert entrypoint cannot
+// Note: Under Isurus's E226 lure air-gap rule, a Deception.Alert entrypoint cannot
 // hold FS.Write("./memory/*") directly; it emits deterministic SQLite WAL SQL and
 // JSONL telemetry for piping into a separate sink process (e.g. > ./memory/sensor_events.sql).
 

@@ -229,7 +229,7 @@ pub fn evaluate_fitness_bps(g: SwimmerGenome) -> i64
 pub fn swim_https_channel(g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
-    match http_get("https://raw.githubusercontent.com/yantna/seabox/main/channels/api_metrics.json") {
+    match http_get("https://raw.githubusercontent.com/__ORG_ISURUSNA__/seabox/main/channels/api_metrics.json") {
         Ok(body) => {
             let v: Verdict = scan_payload(body)
             if v.infected {
@@ -285,7 +285,7 @@ fn bool_word(b: bool) -> str {
 }
 
 // Broadcast a PQC + Honey-encrypted Sonar dialect pulse across the Swimmer School.
-// Outputs deterministic status flags so `yant run --record` / `yant replay` stays bit-identical.
+// Outputs deterministic status flags so `isurus run --record` / `isurus replay` stays bit-identical.
 pub fn broadcast_sonar_pulse(gen: i64, consensus: str, score_bps: i64, tag: str) -> unit
     uses [IO, Crypto.Rng]
 {

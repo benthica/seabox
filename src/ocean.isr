@@ -9,7 +9,7 @@ pub struct PodNode {
     herd_blocks: i64,
 }
 
-// Pure integer pod count clamp [1, 64], formally provable via `yant prove --emit-smt2`.
+// Pure integer pod count clamp [1, 64], formally provable via `isurus prove --emit-smt2`.
 pub fn oc_clamp_pods(n: i64) -> i64
     post (out) => out >= 1 && out <= 64
 {

@@ -1,9 +1,9 @@
 *.ytrace
 *.exe
 target/
-.yant-cache/
+.isr-cache/
 memory/genome.json
 memory/aquarium.html
-.yant/
+.isr/
 memory/pod_*.key
 memory/pod_*.herd
