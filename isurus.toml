@@ -1,10 +1,10 @@
 [package]
 name = "seabox"
 version = "0.8.0"
-entry = "src/main.yant"
+entry = "src/main.isr"
 
 [dependencies]
-kala = { version = "^0.2.0" }
+shoal = { version = "^0.2.0" }
 sonar = { version = "^0.2.0" }
 
 [policy]

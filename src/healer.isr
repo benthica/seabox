@@ -1,7 +1,7 @@
 mod healer
 
 // Pure self-healing playbook verifier using a single-use `linear struct HealTicket`
-// so the Yant compiler statically rejects double-execution (`E219_USE_AFTER_MOVE`).
+// so the Isurus compiler statically rejects double-execution (`E219_USE_AFTER_MOVE`).
 
 pub linear struct HealTicket {
     id: str,
