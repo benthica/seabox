@@ -1,6 +1,6 @@
 # AGENTS.md — Working Guide for AI Agents on `seabox`
 
-`seabox` (`v0.8.0`) is a living, capability-bounded autonomous ML ecosystem written in **[Isurus](https://github.com/__ORG_ISURUSNA__/isurus)** (`v2.6+`), coordinating **Scout**, **Healer**, and **Guardian** swimmers across a Multi-Pod Ocean with Sonar, Dream Mode, Multi-Model Consensus, and a live SVG Aquarium Dashboard.
+`seabox` (`v0.8.0`) is a living, capability-bounded autonomous ML ecosystem written in **[Isurus](https://github.com/benthica/isurus)** (`v2.6+`), coordinating **Scout**, **Healer**, and **Guardian** swimmers across a Multi-Pod Ocean with Sonar, Dream Mode, Multi-Model Consensus, and a live SVG Aquarium Dashboard.
 
 ## Core Invariants (Never Violate)
 

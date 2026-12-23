@@ -229,7 +229,7 @@ pub fn evaluate_fitness_bps(g: SwimmerGenome) -> i64
 pub fn swim_https_channel(g: SwimmerGenome) -> SwimmerGenome
     uses [IO, Clock, Net.Https("raw.githubusercontent.com"), AI.Infer("local"), Human.Approve]
 {
-    match http_get("https://raw.githubusercontent.com/__ORG_ISURUSNA__/seabox/main/channels/api_metrics.json") {
+    match http_get("https://raw.githubusercontent.com/benthica/seabox/main/channels/api_metrics.json") {
         Ok(body) => {
             let v: Verdict = scan_payload(body)
             if v.infected {

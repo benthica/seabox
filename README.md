@@ -5,7 +5,7 @@
 <h1 align="center">Seabox (<code>v0.8.0</code>)</h1>
 
 <p align="center">
-  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/__ORG_ISURUSNA__/isurus">Isurus</a> (<code>v2.6+</code>).</strong>
+  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/benthica/isurus">Isurus</a> (<code>v2.6+</code>).</strong>
 </p>
 
 Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Isurus's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, and renders a live **SVG Aquarium Dashboard**. v0.8 adds a persistent, gracefully stoppable channel patrol daemon and a live HTTP/WebSocket feed.
@@ -75,7 +75,7 @@ Cross-machine pods bind a routable address (`--host 0.0.0.0`) and list each peer
 | **4. Multi-Swimmer School** | [`src/school.isr`](src/school.isr) | Pure `uses []` (`pure module`) — coordinates **Scout** (`SCOUT_THROTTLE`), **Healer** (`HEALER_ESCALATE`), and **Guardian** (`GUARDIAN_QUARANTINE`) |
 | **5. Immune System & Lure** | [`src/immune.isr`](src/immune.isr) + [`src/lure.isr`](src/lure.isr) | Pure `uses []` payload scanner + BLAKE2b antibody memory (`ct_eq`) paired with an air-gapped `Deception.Alert` honeypot lure (`E225`/`E226`) |
 | **6. Live Aquarium Dashboard** | [`src/aquarium.isr`](src/aquarium.isr) + [`src/serve.isr`](src/serve.isr) | Pure HTML5 + inline `<svg>` aquarium renderer (`./memory/aquarium.html` snapshot on every patrol, or live HTTP server on `:8787` via `uses [Net.Listen]`) |
-| **7. Sonar Bridge (`__ORG_ISURUSNA__/sonar` dependency)** | [`src/sonar_bridge.isr`](src/sonar_bridge.isr) ([`__ORG_ISURUSNA__/sonar`](https://github.com/__ORG_ISURUSNA__/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and delegates the dialect to the signed `sonar` package (`make_frame`/`encode_pulse`/`check_intent_match`) |
+| **7. Sonar Bridge (`benthica/sonar` dependency)** | [`src/sonar_bridge.isr`](src/sonar_bridge.isr) ([`benthica/sonar`](https://github.com/benthica/sonar)) | Pure `uses []` (`pure module`) — Swimmer School speaks compact generation-mutating pulses (`#a331.09800.intruder` → `#80c7...`) sealed with **PQC KEM/Sign** & **Honey Encryption** (`decoy_ok=true`, 10% Rosetta Stone) and delegates the dialect to the signed `sonar` package (`make_frame`/`encode_pulse`/`check_intent_match`) |
 | **8. Multi-Pod Ocean (Herd Immunity)** | [`src/ocean.isr`](src/ocean.isr) | Pure `uses []` (`pure module`) — `PodNode` shares quarantined antibody signatures from `seabox-pod-alpha` to `seabox-pod-beta` over Sonar for constant-time (`ct_eq`) zero-day blocking, and proves `oc_clamp_pods` (`1..=64`) |
 | **9. Multi-Model Consensus** | [`src/consensus.isr`](src/consensus.isr) | Pure `uses []` (`pure module`) — `cs_judge_consensus` cross-checks `ai_infer("local", ...)` against `ai_infer("llama3", ...)`; agreement settles at `0.95` (`>= 0.80`), while disagreement drops to `0.45` so `settle` returns `None` and escalates to `Human.Approve` |
 | **10. Verifiable Self-Healing Playbooks** | [`src/healer.isr`](src/healer.isr) | Pure `uses []` (`pure module`) — issues single-use `linear struct HealTicket` (`E219_USE_AFTER_MOVE`), executes & verifies post-heal stress vitals, triggers automatic rollback if stress does not drop within 3 ticks, and proves `hl_clamp_ticks` (`1..=10`) |
@@ -127,7 +127,7 @@ aquarium snapshot saved: ./memory/aquarium.html
 
 ## Quick Start
 
-Requires [`isurus`](https://github.com/__ORG_ISURUSNA__/isurus/releases/latest) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
+Requires [`isurus`](https://github.com/benthica/isurus/releases/latest) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
 # 1. Check manifest policy and live Aquarium server
@@ -161,25 +161,25 @@ isurus run --manifest isurus.toml src/main.isr -- --daemon --ticks 3 --interval 
 isurus run src/serve.isr -- --port 8787
 ```
 
-## __ORG_ISURUSNA_CAP__ Ecosystem
+## Benthica Ecosystem
 
 <p align="center">
-  <a href="https://github.com/__ORG_ISURUSNA__">
-    <img src="https://raw.githubusercontent.com/__ORG_ISURUSNA__/.github/main/profile/assets/ecosystem_map.svg" alt="__ORG_ISURUSNA_CAP__ Ecosystem Architecture" width="100%">
+  <a href="https://github.com/benthica">
+    <img src="https://raw.githubusercontent.com/benthica/.github/main/profile/assets/ecosystem_map.svg" alt="Benthica Ecosystem Architecture" width="100%">
   </a>
 </p>
 
 | Repository | Role |
 | :--- | :--- |
-| **[`__ORG_ISURUSNA__/isurus`](https://github.com/__ORG_ISURUSNA__/isurus)** | Core AI-native (90/10) systems language — zero-dep Rust, ISO C99 + Cranelift JIT, closures/traits, `uses [...]`, PQC, `isurus prove`, 12-tool MCP |
-| **[`__ORG_ISURUSNA__/shoal`](https://github.com/__ORG_ISURUSNA__/shoal)** | Deterministic, verifiable ML engine (`uses []` kernels, `pre`/`post` SGD contracts, BLAKE2b-256 checkpoints) |
-| **[`__ORG_ISURUSNA__/sonar`](https://github.com/__ORG_ISURUSNA__/sonar)** | Private evolving acoustic dialect (`X-Wing` + `ML-DSA-65` envelopes, Honey Encryption decoys, forward-secrecy ratchet) |
-| **[`__ORG_ISURUSNA__/seabox`](https://github.com/__ORG_ISURUSNA__/seabox)** | Living autonomous ML ecosystem (Scout/Healer/Guardian, Dream Mode, Multi-Pod Ocean, Live Aquarium WS) |
-| **[`__ORG_ISURUSNA__/glassbox`](https://github.com/__ORG_ISURUSNA__/glassbox)** | AI Prompt Firewall & Honey Deception Lab (`untrusted[str]` taint gates, `secret[str]` canary, `linear AuditReceipt`, Honey Tarpit, X-Ray SVG) |
-| **[`__ORG_ISURUSNA__/veil`](https://github.com/__ORG_ISURUSNA__/veil)** | Zero-Oracle Secrets & Lease Broker replacing `.env` (`HardwareKey` sealing, time-bounded `linear` leases, Honey Encryption decoys) |
-| **[`__ORG_ISURUSNA__/terrarium`](https://github.com/__ORG_ISURUSNA__/terrarium)** | Living Ecosystem & Conservation Arena (`linear EnergyPacket` conservation, `trait CreatureBrain`, pure capturing closures) |
-| **[`__ORG_ISURUSNA__/mycelium`](https://github.com/__ORG_ISURUSNA__/mycelium)** | Zero-Trust Capability-Market Agent Swarm (least-privilege `AgentNode` isolation, `linear TaskToken`, quorum closures) |
-| **[`__ORG_ISURUSNA__/amber`](https://github.com/__ORG_ISURUSNA__/amber)** | Deterministic Time-Travel Replay Engine (BLAKE2b `AmberBlock` + `ct_eq`, `linear ReplayTicket`, What-If replay, SVG diff) |
+| **[`benthica/isurus`](https://github.com/benthica/isurus)** | Core AI-native (90/10) systems language — zero-dep Rust, ISO C99 + Cranelift JIT, closures/traits, `uses [...]`, PQC, `isurus prove`, 12-tool MCP |
+| **[`benthica/shoal`](https://github.com/benthica/shoal)** | Deterministic, verifiable ML engine (`uses []` kernels, `pre`/`post` SGD contracts, BLAKE2b-256 checkpoints) |
+| **[`benthica/sonar`](https://github.com/benthica/sonar)** | Private evolving acoustic dialect (`X-Wing` + `ML-DSA-65` envelopes, Honey Encryption decoys, forward-secrecy ratchet) |
+| **[`benthica/seabox`](https://github.com/benthica/seabox)** | Living autonomous ML ecosystem (Scout/Healer/Guardian, Dream Mode, Multi-Pod Ocean, Live Aquarium WS) |
+| **[`benthica/glassbox`](https://github.com/benthica/glassbox)** | AI Prompt Firewall & Honey Deception Lab (`untrusted[str]` taint gates, `secret[str]` canary, `linear AuditReceipt`, Honey Tarpit, X-Ray SVG) |
+| **[`benthica/veil`](https://github.com/benthica/veil)** | Zero-Oracle Secrets & Lease Broker replacing `.env` (`HardwareKey` sealing, time-bounded `linear` leases, Honey Encryption decoys) |
+| **[`benthica/terrarium`](https://github.com/benthica/terrarium)** | Living Ecosystem & Conservation Arena (`linear EnergyPacket` conservation, `trait CreatureBrain`, pure capturing closures) |
+| **[`benthica/mycelium`](https://github.com/benthica/mycelium)** | Zero-Trust Capability-Market Agent Swarm (least-privilege `AgentNode` isolation, `linear TaskToken`, quorum closures) |
+| **[`benthica/amber`](https://github.com/benthica/amber)** | Deterministic Time-Travel Replay Engine (BLAKE2b `AmberBlock` + `ct_eq`, `linear ReplayTicket`, What-If replay, SVG diff) |
 
 ## License
 

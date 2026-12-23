@@ -2,7 +2,7 @@ mod sonar_bridge
 
 import sonar
 
-// Seabox-specific glue over the real Sonar package (__ORG_ISURUSNA__/sonar).
+// Seabox-specific glue over the real Sonar package (benthica/sonar).
 // The protocol itself lives in the dependency; this module only maps
 // Seabox policy concepts (consensus strings, intent codes) onto its API.
 
