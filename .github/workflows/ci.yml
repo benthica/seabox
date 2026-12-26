@@ -3,80 +3,96 @@ name: CI
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'assets/**'
+      - '**.md'
+      - 'LICENSE'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'assets/**'
+      - '**.md'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify-seabox:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build Yant compiler from benthica/yant
-        run: |
-          git clone --depth 1 https://github.com/benthica/yant.git /tmp/yant
-          cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
-          echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+      - uses: benthica/setup-isurus@main
+        with:
+          version: latest
       - name: Fetch locked registry packages
-        run: yant fetch --manifest yant.toml
+        run: isurus fetch --manifest isurus.toml
       - name: Check manifest policy, pure organs audit & formal SMT-LIB2 proofs
         run: |
-          yant check --manifest yant.toml
-          yant check --manifest yant.toml src/serve.yant
-          yant check --manifest yant.toml src/sonar_mesh.yant
-          yant audit --manifest yant.toml src/brain.yant | grep "pure module"
-          yant audit src/life.yant | grep "pure module"
-          yant audit src/immune.yant | grep "pure module"
-          yant audit src/evolve.yant | grep "pure module"
-          yant audit src/school.yant | grep "pure module"
-          yant audit src/aquarium.yant | grep "pure module"
-          yant audit --manifest yant.toml src/sonar_bridge.yant | grep "pure module"
-          yant audit src/ocean.yant | grep "pure module"
-          yant audit src/consensus.yant | grep "pure module"
-          yant audit src/healer.yant | grep "pure module"
-          yant audit src/daemon.yant | grep "pure module"
-          yant audit src/websocket.yant | grep "pure module"
-          yant audit --manifest yant.toml src/sonar_wire.yant | grep "pure module"
-          yant prove --manifest yant.toml --emit-smt2 src/brain.yant
-          yant prove --emit-smt2 src/life.yant
-          yant prove --emit-smt2 src/evolve.yant
-          yant prove --manifest yant.toml --emit-smt2 src/sonar_bridge.yant
-          yant prove --emit-smt2 src/ocean.yant
-          yant prove --emit-smt2 src/healer.yant
-          yant prove --emit-smt2 src/daemon.yant
+          isurus check --manifest isurus.toml
+          isurus check --manifest isurus.toml src/serve.isr
+          isurus check --manifest isurus.toml src/sonar_mesh.isr
+          isurus audit --manifest isurus.toml src/brain.isr | grep "pure module"
+          isurus audit src/life.isr | grep "pure module"
+          isurus audit src/immune.isr | grep "pure module"
+          isurus audit src/evolve.isr | grep "pure module"
+          isurus audit src/school.isr | grep "pure module"
+          isurus audit src/aquarium.isr | grep "pure module"
+          isurus audit --manifest isurus.toml src/sonar_bridge.isr | grep "pure module"
+          isurus audit src/ocean.isr | grep "pure module"
+          isurus audit src/consensus.isr | grep "pure module"
+          isurus audit src/healer.isr | grep "pure module"
+          isurus audit src/daemon.isr | grep "pure module"
+          isurus audit src/websocket.isr | grep "pure module"
+          isurus audit --manifest isurus.toml src/sonar_wire.isr | grep "pure module"
+          isurus prove --manifest isurus.toml --emit-smt2 src/brain.isr
+          isurus prove --emit-smt2 src/life.isr
+          isurus prove --emit-smt2 src/evolve.isr
+          isurus prove --manifest isurus.toml --emit-smt2 src/sonar_bridge.isr
+          isurus prove --emit-smt2 src/ocean.isr
+          isurus prove --emit-smt2 src/healer.isr
+          isurus prove --emit-smt2 src/daemon.isr
       - name: Run organ unit tests (48 tests across 12 pure organs)
         run: |
-          yant test --ai --manifest yant.toml src/brain.yant
-          yant test --ai src/life.yant
-          yant test --ai src/immune.yant
-          yant test --ai src/evolve.yant
-          yant test --ai src/school.yant
-          yant test --ai src/aquarium.yant
-          yant test --ai --manifest yant.toml src/sonar_bridge.yant
-          yant test --ai src/ocean.yant
-          yant test --ai src/consensus.yant
-          yant test --ai src/healer.yant
-          yant test --ai src/daemon.yant
-          yant test --ai src/websocket.yant
-          yant test --ai --manifest yant.toml src/sonar_wire.yant
-          yant test --ai --manifest yant.toml src/pod.yant
+          isurus test --ai --manifest isurus.toml src/brain.isr
+          isurus test --ai src/life.isr
+          isurus test --ai src/immune.isr
+          isurus test --ai src/evolve.isr
+          isurus test --ai src/school.isr
+          isurus test --ai src/aquarium.isr
+          isurus test --ai --manifest isurus.toml src/sonar_bridge.isr
+          isurus test --ai src/ocean.isr
+          isurus test --ai src/consensus.isr
+          isurus test --ai src/healer.isr
+          isurus test --ai src/daemon.isr
+          isurus test --ai src/websocket.isr
+          isurus test --ai --manifest isurus.toml src/sonar_wire.isr
+          isurus test --ai --manifest isurus.toml src/pod.isr
       - name: Verify daemon channel discovery and zero live RC strings
         run: |
-          yant run --manifest yant.toml src/main.yant -- --daemon --ticks 3 --interval 10 --leak-check | tee /tmp/daemon.txt
+          isurus run --manifest isurus.toml src/main.isr -- --daemon --ticks 3 --interval 10 --leak-check | tee /tmp/daemon.txt
           grep "channels=4" /tmp/daemon.txt
           grep "daemon_rc_live=0" /tmp/daemon.txt
       - name: Record living patrol & verify bit-identical offline replay (RECORD_EQ_REPLAY)
         run: |
           rm -f memory/genome.json memory/aquarium.html
-          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --record /tmp/swim.ytrace --manifest yant.toml > /tmp/rec.txt
+          ISURUS_AI_MOCK="drain node & rotate pool" ISURUS_AUTO_APPROVE=1 isurus run --record /tmp/swim.ytrace --manifest isurus.toml > /tmp/rec.txt
           rm -f memory/genome.json memory/aquarium.html
-          YANT_AUTO_APPROVE=1 yant replay /tmp/swim.ytrace --manifest yant.toml > /tmp/rep.txt
+          ISURUS_AUTO_APPROVE=1 isurus replay /tmp/swim.ytrace --manifest isurus.toml > /tmp/rep.txt
           diff -u /tmp/rec.txt /tmp/rep.txt
           echo "RECORD_EQ_REPLAY=True"
       - name: Verify persistent genome memory, Sonar, Herd Immunity, Consensus & aquarium snapshot
         run: |
           rm -f memory/genome.json memory/aquarium.html
-          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run1.txt
+          ISURUS_AI_MOCK="drain node & rotate pool" ISURUS_AUTO_APPROVE=1 isurus run --manifest isurus.toml | tee /tmp/run1.txt
           grep "born gen=0" /tmp/run1.txt
           grep "sonar_tx:" /tmp/run1.txt
           grep "sonar_rosetta:" /tmp/run1.txt
@@ -86,16 +102,16 @@ jobs:
           grep "HEALER\[fs:auth.gateway\]: ROLLED_BACK" /tmp/run1.txt
           test -f memory/aquarium.html
           grep "<svg" memory/aquarium.html
-          YANT_AI_MOCK="drain node & rotate pool" YANT_AUTO_APPROVE=1 yant run --manifest yant.toml | tee /tmp/run2.txt
+          ISURUS_AI_MOCK="drain node & rotate pool" ISURUS_AUTO_APPROVE=1 isurus run --manifest isurus.toml | tee /tmp/run2.txt
           grep "woke gen=1" /tmp/run2.txt
           grep "HERD_IMMUNITY" /tmp/run2.txt
           grep "consensus:" /tmp/run2.txt
       - name: Verify air-gapped deception lure
         run: |
-          yant run src/lure.yant | grep "LURE"
+          isurus run src/lure.isr | grep "LURE"
       - name: Smoke-test live Aquarium HTTP and WebSocket
         run: |
-          yant run --manifest yant.toml src/serve.yant -- --port 8787 --max-conns 3 --max-frames 2 > /tmp/aquarium-server.txt 2>&1 &
+          isurus run --manifest isurus.toml src/serve.isr -- --port 8787 --max-conns 3 --max-frames 2 > /tmp/aquarium-server.txt 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
@@ -136,19 +152,19 @@ jobs:
       - name: Smoke-test multi-pod Sonar mesh (real envelope, Honey decoy, herd immunity)
         run: |
           rm -f memory/pod_*.key memory/pod_*.herd
-          yant run --manifest yant.toml src/serve.yant -- --port 9102 --pod beta --max-conns 4 > /tmp/pod-beta.txt 2>&1 &
+          isurus run --manifest isurus.toml src/serve.isr -- --port 9102 --pod beta --max-conns 4 > /tmp/pod-beta.txt 2>&1 &
           beta_pid=$!
-          yant run --manifest yant.toml src/serve.yant -- --port 9103 --pod gamma --max-conns 2 > /tmp/pod-gamma.txt 2>&1 &
+          isurus run --manifest isurus.toml src/serve.isr -- --port 9103 --pod gamma --max-conns 2 > /tmp/pod-gamma.txt 2>&1 &
           gamma_pid=$!
           trap 'kill "$beta_pid" "$gamma_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 30); do
             if grep -q "Live Aquarium" /tmp/pod-beta.txt && grep -q "Live Aquarium" /tmp/pod-gamma.txt; then break; fi
             sleep 1
           done
-          yant run --manifest yant.toml src/sonar_mesh.yant -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh1.txt
+          isurus run --manifest isurus.toml src/sonar_mesh.isr -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh1.txt
           grep '"status":"accepted"' /tmp/mesh1.txt
           grep '"herd_block":false' /tmp/mesh1.txt
           grep '"status":"decoy"' /tmp/mesh1.txt
-          yant run --manifest yant.toml src/sonar_mesh.yant -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh2.txt
+          isurus run --manifest isurus.toml src/sonar_mesh.isr -- --from alpha --peer http://127.0.0.1:9102 --decoy-peer http://127.0.0.1:9103 --gen 1 --code 2 --tag intruder | tee /tmp/mesh2.txt
           grep '"herd_block":true' /tmp/mesh2.txt
           wait "$beta_pid" "$gamma_pid"

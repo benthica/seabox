@@ -2,23 +2,23 @@
 
 [[dependency]]
 name = "shoal"
-path = ".isr/packages/shoal/0.2.0/src/main.isr"
-version = "0.2.0"
-checksum = "sha256:a4cd647d88b1bf8aecb7d2fbb98b68d789775152a72d808b09a3d979f3b5a8e9"
+path = ".isr/packages/shoal/0.3.0/src/main.isr"
+version = "0.3.0"
+checksum = "sha256:d3e6011584751eba3aebcd91253e95c37609d2ea0e2eddef888ebf90f775b31b"
 git = "https://github.com/benthica/shoal.git"
-rev = "5001bffcdfe5b23368ef5fb0ee8d89825c649e80"
+rev = "2fb1b13d53812fd0167297487542132135e7a8aa"
 reference = "registry"
 registry = "https://github.com/benthica/registry.git"
-hash = "fnv1a64:1c8f4dc1ff454800"
+hash = "fnv1a64:86351c1e53530b5a"
 capabilities = ["Clock", "Crypto.Rng", "IO"]
 
 [[dependency]]
 name = "sonar"
-path = ".isr/packages/sonar/0.2.0/src/main.isr"
-version = "0.2.0"
-checksum = "sha256:631e68b7bab9c11bd7e58e6bf8370ea1ac4957f9817df4dac2f1b52790927a48"
+path = ".isr/packages/sonar/0.3.0/src/main.isr"
+version = "0.3.0"
+checksum = "sha256:91153101ecabae0487e952f0e9f62dde6cd61f85c8ece0a4d0234bf400550bf2"
 git = "https://github.com/benthica/sonar.git"
-rev = "0abe273fb13bb2b47940648a7a3ea80202b5324f"
+rev = "a2993868cf13dcfa861301bc478598507892a2ce"
 reference = "registry"
 registry = "https://github.com/benthica/registry.git"
 hash = "fnv1a64:a0e7784aad75a306"
