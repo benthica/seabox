@@ -61,23 +61,40 @@ pub fn render_status_json(gen: i64, mood: str, energy: i64, stress: i64, health:
 }
 
 pub fn render_dashboard_html(gen: i64, mood: str, energy: i64, stress: i64, health: i64, antibodies: i64, fitness_bps: i64, seal: str) -> str {
+    return render_aquarium_html(gen, mood, energy, stress, health, antibodies, fitness_bps, seal, true)
+}
+
+pub fn render_snapshot_html(gen: i64, mood: str, energy: i64, stress: i64, health: i64, antibodies: i64, fitness_bps: i64, seal: str) -> str {
+    return render_aquarium_html(gen, mood, energy, stress, health, antibodies, fitness_bps, seal, false)
+}
+
+fn render_aquarium_html(gen: i64, mood: str, energy: i64, stress: i64, health: i64, antibodies: i64, fitness_bps: i64, seal: str, live: bool) -> str {
+    let title: str = if live { "Seabox — Live Aquarium" } else { "Seabox — Patrol Snapshot" }
     let badge_color: str = aq_mood_color(mood)
     let gen_str: str = i64_to_str(gen)
     let ab_str: str = i64_to_str(antibodies)
     let fit_str: str = i64_to_str(fitness_bps)
     let head: str = str_concat("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">", "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
-    let style: str = str_concat("<title>Seabox v0.4 — Live Aquarium</title><style>", "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F2233;color:#E2E8F0;font-family:monospace;}")
-    let body_open: str = str_concat(".card{padding:16px;border-radius:14px;background:#0B1A28;box-shadow:0 18px 48px rgba(0,0,0,0.45);}</style></head><body><div class=\"card\">", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 440\" width=\"760\" height=\"440\" role=\"img\" aria-label=\"Seabox v0.4 Live Aquarium\">")
-    let bg: str = str_concat("<rect width=\"760\" height=\"440\" rx=\"12\" fill=\"#0F2233\" stroke=\"#1E3A54\" stroke-width=\"2\"/>", "<text x=\"36\" y=\"48\" fill=\"#F8FAFC\" font-size=\"22\" font-weight=\"bold\" font-family=\"monospace\">Seabox v0.4 — Live Aquarium</text>")
+    let style: str = aq_cat4("<title>", title, "</title><style>", "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0F2233;color:#E2E8F0;font-family:monospace;}")
+    let body_open: str = aq_cat4(".card{width:min(100%,760px);box-sizing:border-box;padding:16px;border-radius:14px;background:#0B1A28;box-shadow:0 18px 48px rgba(0,0,0,0.45);}svg{display:block;width:100%;height:auto;}</style></head><body><div class=\"card\">", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 440\" width=\"760\" height=\"440\" role=\"img\" aria-label=\"", title, "\">")
+    let bg: str = aq_cat4("<rect width=\"760\" height=\"440\" rx=\"12\" fill=\"#0F2233\" stroke=\"#1E3A54\" stroke-width=\"2\"/>", "<text x=\"36\" y=\"48\" fill=\"#F8FAFC\" font-size=\"22\" font-weight=\"bold\" font-family=\"monospace\">", title, "</text>")
     let gen_and_mood: str = aq_cat4(aq_cat3("<text x=\"36\" y=\"78\" fill=\"#7DD3FC\" font-size=\"14\" font-family=\"monospace\">GEN ", gen_str, "</text>"), aq_cat3("<rect x=\"576\" y=\"26\" width=\"148\" height=\"30\" rx=\"15\" fill=\"", badge_color, "\"/>"), aq_cat3("<text x=\"650\" y=\"46\" text-anchor=\"middle\" fill=\"#0F2233\" font-size=\"13\" font-weight=\"bold\" font-family=\"monospace\">", mood, "</text>"), "")
     let bars: str = aq_cat3(aq_render_bar("Energy", energy, 108, "#2DD4BF"), aq_render_bar("Stress", stress, 140, "#F59E0B"), aq_render_bar("Health", health, 172, "#38BDF8"))
     let stats: str = aq_cat4("<rect x=\"420\" y=\"104\" width=\"304\" height=\"92\" rx=\"8\" fill=\"#122A3E\" stroke=\"#1E3A54\"/>", aq_cat3("<text x=\"440\" y=\"136\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Antibodies: <tspan fill=\"#F8FAFC\">", ab_str, "</tspan></text>"), aq_cat3("<text x=\"440\" y=\"168\" fill=\"#94A3B8\" font-size=\"13\" font-family=\"monospace\">Fitness: <tspan fill=\"#2DD4BF\">", fit_str, " bps</tspan></text>"), "")
     let tank_and_waves: str = aq_cat4("<rect x=\"36\" y=\"222\" width=\"688\" height=\"138\" rx=\"8\" fill=\"#091724\" stroke=\"#1E3A54\"/>", "<text x=\"52\" y=\"246\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">ABYSSAL PIXEL-WAVE &amp; ECG PULSE</text>", "<polyline fill=\"none\" stroke=\"#1D4ED8\" stroke-width=\"3\" points=\"44,284 72,284 72,272 108,272 108,284 144,284 144,272 180,272 180,284 216,284 216,272 252,272 252,284 288,284 288,272 324,272 324,284 360,284 360,272 396,272 396,284 432,284 432,272 468,272 468,284 504,284 504,272 540,272 540,284 576,284 576,272 612,272 612,284 648,284 648,272 684,272 684,284 716,284\"/>", "<polyline fill=\"none\" stroke=\"#2DD4BF\" stroke-width=\"2.5\" points=\"44,326 140,326 164,326 176,302 190,346 206,286 222,338 236,326 360,326 384,326 396,304 410,344 426,290 442,336 456,326 580,326 604,326 616,304 630,344 646,290 662,336 676,326 716,326\"/>")
-    let live_tail: str = str_concat("</svg><div id=\"live-status\" style=\"margin-top:10px;color:#7DD3FC;font-family:monospace;font-size:12px\">LIVE WebSocket: connecting...</div></div><script>", str_concat("(function(){var el=document.getElementById('live-status');function connect(){try{var proto=location.protocol==='https:'?'wss://':'ws://';var ws=new WebSocket(proto+location.host+'/ws');ws.onmessage=function(ev){try{var s=JSON.parse(ev.data);if(el){el.textContent='LIVE gen='+s.generation+' mood='+s.mood+' energy='+s.energy+'% stress='+s.stress+'% health='+s.health+'%';}}catch(e){}};ws.onclose=function(){if(el){el.textContent='LIVE WebSocket: reconnecting...';}setTimeout(connect,1500);};}catch(e){}}if(location.protocol==='http:'||location.protocol==='https:'){connect();}})();", "</script></body></html>"))
-    let footer: str = aq_cat4("<text x=\"36\" y=\"392\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">BLAKE2b-256 GENOME SEAL</text>", aq_cat3("<text x=\"36\" y=\"414\" fill=\"#CBD5E1\" font-size=\"12\" font-family=\"monospace\">", seal, "</text>"), live_tail, "")
+    let tail: str = if live {
+        render_live_tail()
+    } else {
+        "</svg></div></body></html>"
+    }
+    let footer: str = aq_cat4("<text x=\"36\" y=\"392\" fill=\"#64748B\" font-size=\"11\" font-family=\"monospace\">BLAKE2b-256 GENOME SEAL</text>", aq_cat3("<text x=\"36\" y=\"414\" fill=\"#CBD5E1\" font-size=\"12\" font-family=\"monospace\">", seal, "</text>"), tail, "")
     let part_a: str = aq_cat4(head, style, body_open, bg)
     let part_b: str = aq_cat4(gen_and_mood, bars, stats, tank_and_waves)
     return aq_cat3(part_a, part_b, footer)
+}
+
+fn render_live_tail() -> str {
+    return str_concat("</svg><div id=\"live-status\" style=\"margin-top:10px;color:#7DD3FC;font-family:monospace;font-size:12px\">LIVE WebSocket: connecting...</div></div><script>", str_concat("(function(){var el=document.getElementById('live-status');function connect(){try{var proto=location.protocol==='https:'?'wss://':'ws://';var ws=new WebSocket(proto+location.host+'/ws');ws.onmessage=function(ev){try{var s=JSON.parse(ev.data);if(el){el.textContent='LIVE gen='+s.generation+' mood='+s.mood+' energy='+s.energy+'% stress='+s.stress+'% health='+s.health+'%';}}catch(e){}};ws.onclose=function(){if(el){el.textContent='LIVE WebSocket: reconnecting...';}setTimeout(connect,1500);};}catch(e){}}if(location.protocol==='http:'||location.protocol==='https:'){connect();}})();", "</script></body></html>"))
 }
 
 pub fn test_render_status_json_fields() {
@@ -97,7 +114,7 @@ pub fn test_render_dashboard_html_contains_svg_and_vitals() {
     assert(str_contains(html, "<!DOCTYPE html>"))
     assert(str_contains(html, "#0F2233"))
     assert(str_contains(html, "<svg"))
-    assert(str_contains(html, "Seabox v0.4 — Live Aquarium"))
+    assert(str_contains(html, "Seabox — Live Aquarium"))
     assert(str_contains(html, "GEN 7"))
     assert(str_contains(html, "ALERT"))
     assert(str_contains(html, "76%"))
@@ -110,4 +127,14 @@ pub fn test_render_dashboard_html_contains_svg_and_vitals() {
     assert(str_contains(html, "LIVE WebSocket"))
     assert(str_contains(html, "/ws"))
     assert(str_contains(html, "new WebSocket"))
+}
+
+pub fn test_render_snapshot_html_is_offline() {
+    let html: str = render_snapshot_html(7, "ALERT", 76, 38, 82, 4, 8150, "seal-snapshot")
+    assert(str_contains(html, "Seabox — Patrol Snapshot"))
+    assert(str_contains(html, "GEN 7"))
+    assert(str_contains(html, "seal-snapshot"))
+    assert(str_contains(html, "</svg></div></body></html>"))
+    assert(!str_contains(html, "WebSocket"))
+    assert(!str_contains(html, "<script>"))
 }

@@ -48,7 +48,7 @@ pub fn persist_state(g: SwimmerGenome, v: Vitals, fitness_bps: i64, chain_digest
             print(str_concat("memory save error: ", e))
         }
     }
-    let html: str = render_dashboard_html(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, fitness_bps, seal)
+    let html: str = render_snapshot_html(g.generation, mood(v), v.energy, v.stress, v.health, g.antibodies, fitness_bps, seal)
     match fs_write("./memory/aquarium.html", html) {
         Ok(_) => {
             print("aquarium snapshot saved: ./memory/aquarium.html")
