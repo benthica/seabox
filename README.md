@@ -5,7 +5,7 @@
 <h1 align="center">Seabox (<code>v0.8.0</code>)</h1>
 
 <p align="center">
-  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/benthica/isurus">Isurus</a> (<code>v2.6+</code>).</strong>
+  <strong>Living, capability-bounded autonomous ML ecosystem (<em>Multi-Pod Ocean + Multi-Model Consensus + Sonar Dialect + Dream Mode + Live Aquarium</em>) written in <a href="https://github.com/benthica/isurus">Isurus</a> (<code>v3.5.0+</code>).</strong>
 </p>
 
 Inside Seabox, a living school of capability-bounded ML caretakers (**Scout**, **Healer**, and **Guardian**) breathes in ticks, swims across every channel you explicitly open via Isurus's `uses [...]` capabilities (`FS.Read("./channels/*")` and `Net.Https("raw.githubusercontent.com")`), consolidates experience offline in **Dream Mode**, chains every evolved genome with **BLAKE2b-256** + automatic regression rollback, quarantines injection probes and shares **Multi-Pod Herd Immunity** over **Sonar**, and renders a live **SVG Aquarium Dashboard**. v0.8 adds a persistent, gracefully stoppable channel patrol daemon and a live HTTP/WebSocket feed.
@@ -127,7 +127,7 @@ aquarium snapshot saved: ./memory/aquarium.html
 
 ## Quick Start
 
-Requires [`isurus`](https://github.com/benthica/isurus/releases/latest) (`v2.6.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
+Requires [`isurus`](https://github.com/benthica/isurus/releases/latest) (`v3.5.0+`) and a C99 compiler (`cc`, `clang`, `gcc`, or `zig cc`).
 
 ```sh
 # 1. Check manifest policy and live Aquarium server
