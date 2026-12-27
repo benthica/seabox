@@ -102,6 +102,11 @@ jobs:
           grep "HEALER\[fs:auth.gateway\]: ROLLED_BACK" /tmp/run1.txt
           test -f memory/aquarium.html
           grep "<svg" memory/aquarium.html
+          grep "Seabox — Patrol Snapshot" memory/aquarium.html
+          if grep -q "<script>" memory/aquarium.html; then
+            echo "The offline Aquarium snapshot contains a script" >&2
+            exit 1
+          fi
           ISURUS_AI_MOCK="drain node & rotate pool" ISURUS_AUTO_APPROVE=1 isurus run --manifest isurus.toml | tee /tmp/run2.txt
           grep "woke gen=1" /tmp/run2.txt
           grep "HERD_IMMUNITY" /tmp/run2.txt

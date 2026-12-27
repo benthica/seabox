@@ -37,7 +37,7 @@ isurus run --manifest isurus.toml src/main.isr -- --daemon --interval 5000
 isurus run src/serve.isr -- --port 8787
 ```
 
-The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET /ws` (RFC 6455 text frames). The browser dashboard reconnects to `/ws` and updates its live status. Optional server flags `--max-conns N` and `--max-frames N` bound smoke-test sessions; defaults keep the server running and send up to 120 frames per WebSocket client. `--pod <name>` sets this pod's identity and `--host <ipv4>` selects the bind address (default `127.0.0.1`; use `0.0.0.0` to accept pods from other machines).
+The server exposes `GET /` (dashboard), `GET /status` (JSON snapshot), and `GET /ws` (RFC 6455 text frames). The browser dashboard reconnects to `/ws` and updates its live status. The patrol also saves a self-contained HTML snapshot at `memory/aquarium.html` that opens directly in a browser, including offline. Optional server flags `--max-conns N` and `--max-frames N` bound smoke-test sessions; defaults keep the server running and send up to 120 frames per WebSocket client. `--pod <name>` sets this pod's identity and `--host <ipv4>` selects the bind address (default `127.0.0.1`; use `0.0.0.0` to accept pods from other machines).
 
 ## Multi-Pod Sonar Mesh (real pod-to-pod transport)
 
