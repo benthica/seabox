@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: benthica/setup-isurus@main
         with:
-          version: latest
+          version: v3.5.0
       - name: Fetch locked registry packages
         run: isurus fetch --manifest isurus.toml
       - name: Check manifest policy, pure organs audit & formal SMT-LIB2 proofs
