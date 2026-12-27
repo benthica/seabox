@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/seabox_banner.jpg" width="100%" alt="Seabox — Living Autonomous ML Ecosystem">
+  <img src="assets/brand/banner.jpg" width="100%" alt="Seabox — Living Autonomous ML Ecosystem">
 </p>
 
 <h1 align="center">Seabox (<code>v0.8.0</code>)</h1>
