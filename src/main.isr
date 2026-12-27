@@ -601,6 +601,10 @@ fn main() -> i64
     if daemon_mode {
         return daemon_entry(max_ticks, interval_ms, leak_check)
     }
+    print(" ╔═╗ ╔═╗ ╔═╗ ╔╗  ╔═╗ ═╗ ╦")
+    print(" ╚═╗ ║╣  ╠═╣ ╠╩╗ ║ ║ ╔╩╦╝")
+    print(" ╚═╝ ╚═╝ ╩ ╩ ╚═╝ ╚═╝ ╩ ╚═  v0.8")
+    print(" ───────────────────────────────")
     print("=== Seabox v0.8 — Daemon + Live Aquarium ===")
     let start_g: SwimmerGenome = load_genome()
     let prev_seal: str = genome_seal(start_g)
