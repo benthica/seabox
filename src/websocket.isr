@@ -125,11 +125,11 @@ pub fn ws_handshake_response(client_key: str) -> str {
 
 pub fn ws_pad_payload(payload: str) -> str {
     let mut out: str = payload
-    let n: i64 = str_len(out)
     while str_len(out) < 260 {
         out = str_concat(out, " ")
     }
-    if str_len(out) + 4 % 256 == 0 {
+    // The socket writer takes a NUL-terminated string. Keep both wire length bytes nonzero.
+    if str_len(out) % 256 == 0 {
         out = str_concat(out, " ")
     }
     return out
@@ -139,7 +139,11 @@ pub fn ws_wire_text_frame(payload: str) -> str {
     let padded: str = ws_pad_payload(payload)
     let frame_hex: str = ws_encode_text_frame(padded)
     let raw_len: i64 = str_len(frame_hex) / 2
-    let wrapper: str = str_concat("817e", str_concat(ws_hex_u16(raw_len), frame_hex))
+    if raw_len == 0 || raw_len > 65535 {
+        return ""
+    }
+    // Unwrap our encoded frame as binary locally. Its header contains non-UTF-8 bytes.
+    let wrapper: str = str_concat("827e", str_concat(ws_hex_u16(raw_len), frame_hex))
     match ws_decode_frame(wrapper) {
         Some(raw) => return raw,
         None => return "",
@@ -182,4 +186,14 @@ pub fn test_ws_wire_text_frame_materialises_raw_bytes() {
     assert(str_contains(raw, "\"generation\":1"))
     assert(str_contains(raw, "\"mood\":\"CALM\""))
     assert(!str_contains(raw, "817e"))
+}
+
+pub fn test_ws_wire_frame_avoids_nul_length_byte() {
+    let mut payload: str = "a"
+    while str_len(payload) < 512 {
+        payload = str_concat(payload, payload)
+    }
+    let raw: str = ws_wire_text_frame(payload)
+    assert_eq(str_len(raw), 517)
+    assert_str_eq(str_slice(raw, 4, 516), payload)
 }
